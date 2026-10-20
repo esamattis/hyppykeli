@@ -164,10 +164,8 @@ export function DropzoneCoordinateMap({ onSelect }) {
                 setLocating(false);
                 const latitude = position.coords.latitude;
                 const longitude = position.coords.longitude;
-                mapRef.current?.setView([latitude, longitude], 13, {
-                    animate: false,
-                });
-                onSelectRef.current(latitude.toString(), longitude.toString());
+                mapRef.current?.flyTo([latitude, longitude], 13);
+                showCreatePopup(latitude, longitude, false);
             },
             () => setLocating(false),
         );

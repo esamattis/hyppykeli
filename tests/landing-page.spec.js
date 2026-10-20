@@ -51,7 +51,7 @@ test("landing page map selects the DZ coordinates", async ({ page }) => {
     await expect(form.locator('[name="lon"]')).not.toHaveValue("");
 });
 
-test("current location fills the coordinates and centers the map", async ({
+test("current location opens a map popup before filling the coordinates", async ({
     page,
 }) => {
     await page.addInitScript(() => {
@@ -65,34 +65,25 @@ test("current location fills the coordinates and centers the map", async ({
     const form = page
         .getByRole("heading", { name: "Luo hyppypaikka" })
         .locator("+ form");
+    const map = page.getByRole("region", {
+        name: "Valitse DZ:n sijainti kartalta",
+    });
     await page
         .getByRole("button", { name: "Käytä nykyistä sijaintiani" })
         .click();
-    await expect(form.locator('[name="lat"]')).toHaveValue("61.5");
-    await expect(form.locator('[name="lon"]')).toHaveValue("24.25");
-
-    await expect
-        .poll(() =>
-            form.evaluate((form) => Math.abs(form.getBoundingClientRect().top)),
-        )
-        .toBeLessThan(1);
-    const mapCanvas = page.locator(".map-canvas");
-    const box = await mapCanvas.boundingBox();
-    expect(box).not.toBeNull();
-    await mapCanvas.click({
-        position: { x: box.width / 2, y: box.height / 2 },
+    const create = map.getByRole("button", {
+        name: "Luo hyppypaikka",
+        exact: true,
     });
-    await page
-        .getByRole("button", { name: "Luo hyppypaikka", exact: true })
-        .click();
-    expect(Number(await form.locator('[name="lat"]').inputValue())).toBeCloseTo(
-        61.5,
-        3,
-    );
-    expect(Number(await form.locator('[name="lon"]').inputValue())).toBeCloseTo(
-        24.25,
-        3,
-    );
+    await expect(create).toBeVisible();
+    await expect(form.locator('[name="lat"]')).toHaveValue("");
+    await expect(form.locator('[name="lon"]')).toHaveValue("");
+    await create.click();
+    await expect(create).toBeHidden();
+    await expect(form.locator('[name="lat"]')).toHaveValue("61.50000");
+    await expect(form.locator('[name="lon"]')).toHaveValue("24.25000");
+    await expect(page.getByLabel("Nimi", { exact: true })).toBeFocused();
+    await expect(form.locator('[name="lat"]')).toBeInViewport();
 });
 
 test("form inputs can be cleared", async ({ page }) => {
@@ -274,12 +265,24 @@ test("name suggestions update with the selection and preserve an edited name", a
     });
     const name = page.getByLabel("Nimi", { exact: true });
     await button.click();
+    await page
+        .getByRole("region", { name: "Valitse DZ:n sijainti kartalta" })
+        .getByRole("button", { name: "Luo hyppypaikka", exact: true })
+        .click();
     await expect(name).toHaveValue("First place");
     await button.click();
+    await page
+        .getByRole("region", { name: "Valitse DZ:n sijainti kartalta" })
+        .getByRole("button", { name: "Luo hyppypaikka", exact: true })
+        .click();
     await expect(name).toHaveValue("Second place");
     await name.fill("My own name");
     const response = page.waitForResponse(reverseUrl);
     await button.click();
+    await page
+        .getByRole("region", { name: "Valitse DZ:n sijainti kartalta" })
+        .getByRole("button", { name: "Luo hyppypaikka", exact: true })
+        .click();
     await response;
     await expect(name).toHaveValue("My own name");
 });
@@ -318,7 +321,10 @@ test("an older name lookup cannot replace the newest selection", async ({
     });
     let previousRequest;
     await page.route(reverseUrl, (route) => {
-        if (new URL(route.request().url()).searchParams.get("lat") === "61.5") {
+        if (
+            new URL(route.request().url()).searchParams.get("lat") ===
+            "61.50000"
+        ) {
             previousRequest = route;
             return;
         }
@@ -329,8 +335,16 @@ test("an older name lookup cannot replace the newest selection", async ({
         name: "Käytä nykyistä sijaintiani",
     });
     await button.click();
+    await page
+        .getByRole("region", { name: "Valitse DZ:n sijainti kartalta" })
+        .getByRole("button", { name: "Luo hyppypaikka", exact: true })
+        .click();
     await expect.poll(() => !!previousRequest).toBe(true);
     await button.click();
+    await page
+        .getByRole("region", { name: "Valitse DZ:n sijainti kartalta" })
+        .getByRole("button", { name: "Luo hyppypaikka", exact: true })
+        .click();
     await expect(page.getByLabel("Nimi", { exact: true })).toHaveValue(
         "Newest place",
     );
@@ -341,7 +355,7 @@ test("an older name lookup cannot replace the newest selection", async ({
         "Newest place",
     );
     await expect(page.getByLabel("Leveysaste", { exact: true })).toHaveValue(
-        "62.5",
+        "62.50000",
     );
 });
 
@@ -363,15 +377,27 @@ test("selected coordinates fetch elevation and preserve a manual height", async 
     const height = page.locator('#create-dropzone [name="elevation"]');
     const request = page.waitForRequest(elevationUrl);
     await button.click();
+    await page
+        .getByRole("region", { name: "Valitse DZ:n sijainti kartalta" })
+        .getByRole("button", { name: "Luo hyppypaikka", exact: true })
+        .click();
     const params = new URL((await request).url()).searchParams;
-    expect(params.get("latitude")).toBe("60.9");
-    expect(params.get("longitude")).toBe("26.9");
+    expect(params.get("latitude")).toBe("60.90000");
+    expect(params.get("longitude")).toBe("26.90000");
     await expect(height).toHaveValue("103");
     await button.click();
+    await page
+        .getByRole("region", { name: "Valitse DZ:n sijainti kartalta" })
+        .getByRole("button", { name: "Luo hyppypaikka", exact: true })
+        .click();
     await expect(height).toHaveValue("110");
     await height.fill("120");
     const response = page.waitForResponse(elevationUrl);
     await button.click();
+    await page
+        .getByRole("region", { name: "Valitse DZ:n sijainti kartalta" })
+        .getByRole("button", { name: "Luo hyppypaikka", exact: true })
+        .click();
     await response;
     await expect(height).toHaveValue("120");
 });
@@ -395,8 +421,16 @@ test("elevation lookup accepts sea level and ignores unavailable results", async
     });
     const height = page.locator('#create-dropzone [name="elevation"]');
     await button.click();
+    await page
+        .getByRole("region", { name: "Valitse DZ:n sijainti kartalta" })
+        .getByRole("button", { name: "Luo hyppypaikka", exact: true })
+        .click();
     await expect(height).toHaveValue("0");
     await button.click();
+    await page
+        .getByRole("region", { name: "Valitse DZ:n sijainti kartalta" })
+        .getByRole("button", { name: "Luo hyppypaikka", exact: true })
+        .click();
     await expect(height).toHaveValue("0");
 });
 
@@ -480,6 +514,10 @@ for (const [fmiLatitude, roadLatitude, selected] of [
         const roadRequest = page.waitForResponse(roadStationsUrl);
         await page
             .getByRole("button", { name: "Käytä nykyistä sijaintiani" })
+            .click();
+        await page
+            .getByRole("region", { name: "Valitse DZ:n sijainti kartalta" })
+            .getByRole("button", { name: "Luo hyppypaikka", exact: true })
             .click();
         await Promise.all([fmiRequest, roadRequest]);
         const form = page.locator("#create-dropzone");
