@@ -1,4 +1,3 @@
-import "./JumpRunSettingsButton.css";
 import { Dialog } from "#app/shared/Dialog.tsx";
 import { ManualWindTable } from "#app/manual/ManualWindTable.tsx";
 import { ToolbarButton } from "#app/shared/ToolbarButton.tsx";
@@ -103,18 +102,22 @@ export function JumpRunSettingsButton({
             <ToolbarButton
                 label={t("settings.jumpRun")}
                 icon="settings"
+                class="shrink-0"
                 hasPopup="dialog"
                 onClick={open}
             />
             <Dialog
-                class="JumpRunSettingsButton"
+                class="JumpRunSettingsButton w-[min(640px,calc(100vw-32px))]"
                 dialogRef={dialogRef}
                 labelledBy={titleId}
             >
-                <h2 class="text-rem-1-15" id={titleId}>
+                <h2 class="mx-0 mt-0 mb-3.5 text-lg" id={titleId}>
                     {t("settings.jumpRun")}
                 </h2>
-                <form onSubmit={(event: SubmitEvent) => event.preventDefault()}>
+                <form
+                    class="grid grid-cols-2 gap-x-2 gap-y-1.5"
+                    onSubmit={(event: SubmitEvent) => event.preventDefault()}
+                >
                     <DirectionField
                         id={`${titleId}-direction`}
                         direction={settings.direction}

@@ -32,10 +32,10 @@ export function ToolbarSummaryValues({
     wingsuitReach,
 }: ToolbarSummaryValuesProps) {
     return (
-        <div class="toolbar-summary-values text-rem-0-65">
+        <div class="toolbar-summary-values flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 gap-y-1 text-2xs leading-[1.4] text-muted">
             <SummaryValue
                 class="jump-run-summary"
-                legendClass="jump-run-legend"
+                legendClass="jump-run-legend before:rounded-none before:bg-transparent before:bg-[repeating-linear-gradient(to_right,var(--map-direction-color,var(--color-map-direction))_0_4px,transparent_4px_7px)]"
                 label={t("toolbar.jumpRunLength")}
                 tooltip={t("toolbar.jumpRunLengthTooltip")}
                 value={formatMeters(jumpRunLengthMeters)}
@@ -43,14 +43,20 @@ export function ToolbarSummaryValues({
             {jumperCount > 1 && (
                 <SummaryValue
                     class="opening-distance-summary"
-                    legendClass="separation-legend"
-                    icon={<Icon name="separation" size={12} />}
+                    legendClass="separation-legend before:content-none"
+                    icon={
+                        <Icon
+                            class="absolute start-0 top-1/2 -translate-y-1/2 text-map-drift"
+                            name="separation"
+                            size={12}
+                        />
+                    }
                     label={t("toolbar.openingDistances")}
                     tooltip={t("toolbar.openingDistancesTooltip")}
                     value={formatDistances(openingDistances)}
                 />
             )}
-            <span class="drift-summaries">
+            <span class="drift-summaries inline-flex shrink-0 items-center gap-2 whitespace-nowrap">
                 <SummaryValue
                     class="jump-summary"
                     label={t("toolbar.freefallDrift")}
@@ -59,7 +65,7 @@ export function ToolbarSummaryValues({
                 />
                 <SummaryValue
                     class="canopy-drift-summary"
-                    legendClass="canopy-drift-legend"
+                    legendClass="canopy-drift-legend before:h-px"
                     label={t("toolbar.canopyDrift")}
                     tooltip={t("toolbar.canopyDriftTooltip")}
                     value={formatDistances(canopyDistances)}

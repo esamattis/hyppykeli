@@ -39,8 +39,8 @@ export function DropzoneField({
                 id={name}
                 label={label}
                 layout="plain"
-                class="field"
-                labelClassName="font-semibold"
+                class="field grid min-w-0 gap-2"
+                labelClassName="font-semibold leading-[1.4]"
             >
                 <ClearableInput
                     {...inputProps}
@@ -52,7 +52,11 @@ export function DropzoneField({
                 />
             </FormField>
             {children}
-            {help && <div class="desc text-rem-0-8">{help}</div>}
+            {help && (
+                <div class="desc mt-1.5 text-xs leading-normal text-muted">
+                    {help}
+                </div>
+            )}
         </>
     );
 }

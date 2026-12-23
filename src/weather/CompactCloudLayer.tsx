@@ -1,4 +1,4 @@
-import "./CompactCloudLayer.css";
+import { cn } from "#app/shared/cn.ts";
 import { CloudCoverIcon, Icon } from "#app/shared/icons.tsx";
 import { formatExactAltitude } from "#app/weather/altitudes.ts";
 import { t } from "#app/i18n/index.ts";
@@ -11,6 +11,9 @@ import type {
     MetarPhenomenon,
 } from "#app/weather/types.ts";
 import type { IconProps } from "#app/shared/icons.tsx";
+
+const LAYER =
+    "map-cloud-layer flex shrink-0 items-center gap-1.5 whitespace-nowrap";
 
 /** The cloud part of a METAR: CAVOK, layers or a clear sky symbol. */
 function CompactMetarSky({
@@ -44,7 +47,7 @@ function CompactMetarSky({
 
     return (
         <div
-            class="CompactMetarClouds cloud-clear map-cloud-layer"
+            class={cn("CompactMetarClouds cloud-clear", LAYER)}
             tabindex={focusable ? 0 : undefined}
             data-tooltip={label}
         >
@@ -142,7 +145,7 @@ function CompactMetarPhenomenon({
     const label = t(`weather.${phenomenon}`);
     return (
         <div
-            class={`CompactMetarPhenomenon cloud-${phenomenon} map-cloud-layer`}
+            class={cn(`CompactMetarPhenomenon cloud-${phenomenon}`, LAYER)}
             tabindex={focusable ? 0 : undefined}
             data-tooltip={
                 phenomenon === "fog" ? t("weather.fogTooltip") : label
@@ -165,7 +168,7 @@ export function CompactUnknownCumulonimbus({
     const label = t("cloud.cumulonimbus");
     return (
         <div
-            class="CompactUnknownCumulonimbus cloud-layer map-cloud-layer"
+            class={cn("CompactUnknownCumulonimbus cloud-layer", LAYER)}
             tabindex={focusable ? 0 : undefined}
             role="img"
             aria-label={label}
@@ -202,7 +205,7 @@ export function CompactOpenMeteoCloudLayers({
 export function CompactCavok({ focusable = true }: { focusable?: boolean }) {
     return (
         <div
-            class="CompactCavok cloud-clear map-cloud-layer"
+            class={cn("CompactCavok cloud-clear", LAYER)}
             tabindex={focusable ? 0 : undefined}
             data-tooltip={t("cloud.cavokMessage")}
         >
@@ -241,22 +244,27 @@ export function CompactCloudLayer({
         Number.isFinite(cloud.base) && !["NCD", "NSC"].includes(cloud.amount);
 
     const coverIcon = (
-        <Icon name={type?.icon ?? "cloudOvercast"} size={20} label={label} />
+        <Icon
+            class={cn(cloud.cumulonimbus && "absolute top-0 left-0 z-1")}
+            name={type?.icon ?? "cloudOvercast"}
+            size={20}
+            label={label}
+        />
     );
 
     return (
         <div
-            class="CompactCloudLayer cloud-layer map-cloud-layer"
+            class={cn("CompactCloudLayer cloud-layer", LAYER)}
             tabindex={focusable ? 0 : undefined}
             data-tooltip={cloudTooltip(cloud, label, hasBase)}
         >
             {cloud.cumulonimbus ? (
-                <span class="cloud-storm-icon">
+                <span class="cloud-storm-icon relative isolate inline-block h-6 w-[30px] shrink-0">
                     {coverIcon}
                     <Icon
                         name="lightning"
                         size={18}
-                        class="cloud-lightning"
+                        class="cloud-lightning absolute -right-0.5 -bottom-0.5 z-0"
                         label={t("cloud.cumulonimbus")}
                     />
                 </span>
@@ -264,7 +272,7 @@ export function CompactCloudLayer({
                 coverIcon
             )}
             {hasBase ? (
-                <span class="map-cloud-height">
+                <span class="map-cloud-height tabular-nums">
                     {formatCloudBase(cloud.base, cloud.unit, {
                         approximate: true,
                     }).replace(/^≈ /, "")}
@@ -284,16 +292,19 @@ export function CompactOpenMeteoCloudLayer({
     const tooltip = `${layer.cover.toFixed(0)} % · ${layer.pressure} hPa · ${formatExactAltitude(layer.height)}`;
     return (
         <div
-            class="CompactOpenMeteoCloudLayer cloud-layer cloud-profile-layer map-cloud-layer"
+            class={cn(
+                "CompactOpenMeteoCloudLayer cloud-layer cloud-profile-layer",
+                LAYER,
+            )}
             tabindex={focusable ? 0 : undefined}
             data-tooltip={tooltip}
         >
             <CloudCoverIcon percentage={layer.cover} size={24} />
-            <span class="cloud-cover">
-                <span class="cloud-cover-percentage font-sans font-semibold text-rem-0-5 wind-barb-large:text-rem-0-65">
+            <span class="cloud-cover flex flex-col items-start gap-0.5 leading-none">
+                <span class="cloud-cover-percentage font-sans text-3xs leading-[1.1] font-semibold text-muted tabular-nums wind-barb-large:text-2xs">
                     {layer.cover.toFixed(0)}%
                 </span>
-                <span class="map-cloud-height">
+                <span class="map-cloud-height tabular-nums">
                     {formatCloudBase(Math.round(layer.height / 100) * 100, "m")}
                 </span>
             </span>

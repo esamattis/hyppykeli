@@ -1,0 +1,87 @@
+/* Leaflet creates these elements, so they cannot carry utility classes. */
+@layer components {
+    @scope (.DropzoneMapLayers) {
+        :scope.direction-setting
+            .leaflet-overlay-pane
+            path:not(.jump-run-line):not(.jump-run-jumper):not(
+                .freefall-drift-line
+            ):not(.parachute-drift-line),
+        :scope.direction-setting
+            .leaflet-marker-pane
+            > :not(.calculated-landing-marker),
+        :scope.direction-setting .leaflet-tooltip-pane,
+        :scope.direction-setting .leaflet-popup-pane {
+            visibility: hidden;
+        }
+        .leaflet-bar a {
+            background: var(--color-map-control);
+        }
+        .leaflet-bar a:hover,
+        .leaflet-bar a:focus-visible {
+            background: var(--color-map-control-hover);
+        }
+        .weather-station-marker {
+            display: grid;
+            place-items: center;
+            background: var(--color-surface);
+            color: var(--color-map-direction);
+            border: 2px solid var(--color-map-direction);
+            border-radius: 50%;
+        }
+        .weather-station-callout .leaflet-popup-content-wrapper,
+        .weather-station-callout .leaflet-popup-tip {
+            background: var(--color-surface);
+            color: var(--color-text);
+            border-color: var(--color-border);
+            font: inherit;
+        }
+        .jump-run-placement .leaflet-popup-content-wrapper,
+        .jump-run-placement .leaflet-popup-tip {
+            background: var(--color-surface);
+            color: var(--color-text);
+        }
+        .jump-run-placement .leaflet-popup-content > div {
+            display: grid;
+            gap: calc(var(--spacing) * 1.5);
+        }
+        .jump-run-placement .leaflet-popup-tip-container {
+            translate: calc(-1 * var(--placement-offset-x, 0px)) 0;
+        }
+        .jump-run-placement-below .leaflet-popup-tip-container {
+            top: -20px;
+            bottom: auto;
+            transform: scaleY(-1);
+        }
+        .jump-run-line {
+            stroke: var(--map-direction-color, var(--color-map-direction));
+            animation: var(--animate-direction-dashes);
+            animation-play-state: var(--animation-play-state, running);
+        }
+        .freefall-drift-line,
+        .parachute-drift-line {
+            opacity: 1;
+        }
+        .map-location-marker {
+            stroke: var(--color-map-direction);
+            fill: var(--color-map-outline);
+        }
+        .calculated-landing-marker svg {
+            display: block;
+            fill: none;
+            stroke: var(--color-map-canopy-reach);
+            stroke-width: 4;
+            stroke-linecap: round;
+            filter: drop-shadow(0 0 1px var(--color-map-outline));
+        }
+        .jump-run-line,
+        .freefall-drift-line,
+        .parachute-drift-line {
+            filter: drop-shadow(0 0 1px var(--color-map-outline));
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .jump-run-line {
+                animation: none;
+            }
+        }
+    }
+}

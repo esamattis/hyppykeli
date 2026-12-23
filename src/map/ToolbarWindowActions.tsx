@@ -28,10 +28,10 @@ export function ToolbarWindowActions({
         : t("toolbar.expandMap");
 
     return (
-        <div class="toolbar-window-actions ml-auto">
+        <div class="toolbar-window-actions ml-auto flex shrink-0 gap-1.5">
             {fullWindow && (
                 <CheckboxField
-                    class="toolbar-automatic-jump-run text-rem-0-7"
+                    class="toolbar-automatic-jump-run hidden shrink-0 text-xs whitespace-nowrap @min-[900px]/dropzone-map:inline-flex"
                     label={t("map.automaticUpdate")}
                     checked={automaticJumpRun}
                     onCheckedChange={onAutomaticJumpRunChange}
@@ -47,7 +47,7 @@ export function ToolbarWindowActions({
                 <ToolbarButton
                     label={t("toolbar.errors")}
                     icon="warning"
-                    class="toolbar-error"
+                    class="toolbar-error text-danger"
                     hasPopup="dialog"
                     controls="map-errors-dialog"
                     onClick={onShowErrors}
@@ -58,7 +58,7 @@ export function ToolbarWindowActions({
                 showTooltip={false}
                 icon={fullWindow ? "collapse" : "expand"}
                 size={20}
-                class="window-toggle"
+                class="window-toggle shrink-0"
                 pressed={fullWindow}
                 onClick={onToggleFullWindow}
             />

@@ -1,4 +1,5 @@
 import preact from "@preact/preset-vite";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 import { inlineHeadInit } from "./vite/inlineHeadInit.ts";
 import { prerenderLanding } from "./vite/prerenderLanding.ts";
@@ -12,7 +13,7 @@ export default defineConfig({
     // Hostname of the local reverse proxy in front of the dev and preview servers;
     // preview uses the same list.
     server: { allowedHosts: ["hyppykeli.lab.esamatti.fi"] },
-    plugins: [preact(), inlineHeadInit(), prerenderLanding()],
+    plugins: [preact(), tailwindcss(), inlineHeadInit(), prerenderLanding()],
     build: {
         // Keep hashed files apart from the fixed names in public/assets.
         assetsDir: "static",

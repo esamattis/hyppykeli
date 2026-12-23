@@ -1,5 +1,4 @@
-import { cx } from "#app/shared/cx.ts";
-import "./FormFields.css";
+import { cn } from "#app/shared/cn.ts";
 import { Button } from "#app/shared/Button.tsx";
 import { Help } from "#app/shared/Help.tsx";
 import { Icon } from "#app/shared/icons.tsx";
@@ -51,6 +50,9 @@ interface ClearableInputProps {
     "aria-label"?: string;
     placeholder?: string;
     value: string;
+    /** Small enough for a table cell. */
+    compact?: boolean;
+    inputClass?: string;
     type?: "text" | "number";
     step?: string;
     min?: number;
@@ -59,6 +61,12 @@ interface ClearableInputProps {
     onClear: () => void;
     onPaste?: JSX.ClipboardEventHandler<HTMLInputElement>;
 }
+
+const FIELD_LAYOUTS = {
+    compact: "compact-field grid min-w-0 gap-1 self-end text-xs",
+    stacked: "stacked-field grid gap-1.5",
+    plain: "plain-field",
+};
 
 /** A label, optional help, and control. Parents own page layouts and drafts. */
 export function FormField({
@@ -70,16 +78,24 @@ export function FormField({
     labelClassName = "",
     children,
 }: FormFieldProps) {
+    // Compact fields and fields with help put the label on a row of its own.
+    const ownRow = layout === "compact" || Boolean(help);
+
     const fieldLabel =
         label == null ? null : (
-            <label class={layout === "plain" ? labelClassName : ""} for={id}>
+            <label
+                class={cn(
+                    layout === "compact" && "m-0 block wrap-anywhere",
+                    !ownRow && labelClassName,
+                )}
+                for={id}
+            >
                 {label}
             </label>
         );
 
-    // Compact fields and fields with help put the label on a row of its own.
     function labelRow() {
-        if (layout !== "compact" && !help) {
+        if (!ownRow) {
             return fieldLabel;
         }
 
@@ -88,16 +104,22 @@ export function FormField({
         }
 
         return (
-            <div class={`form-field-label ${labelClassName}`}>
+            <div
+                class={cn(
+                    "form-field-label",
+                    layout === "compact" && "flex items-center justify-between",
+                    labelClassName,
+                )}
+            >
                 {fieldLabel}
-                {help && <span class="FormField-end">{help}</span>}
+                {help && <span class="-mx-1 shrink-0">{help}</span>}
             </div>
         );
     }
 
     return (
         <div
-            class={`FormField form-field ${layout}-field ${layout === "compact" ? "text-rem-0-7" : ""} ${className}`}
+            class={cn("FormField form-field", FIELD_LAYOUTS[layout], className)}
         >
             {labelRow()}
             {children}
@@ -121,6 +143,7 @@ export function NumberInput({
             {...props}
             ref={inputRef}
             type="number"
+            class="min-h-9 w-full min-w-0 px-2 py-1.5"
             onInput={(event) => {
                 const input = event.currentTarget;
                 onDraftChange?.(input.value);
@@ -141,6 +164,8 @@ export function ClearableInput({
     "aria-label": ariaLabel,
     placeholder,
     value,
+    compact = false,
+    inputClass,
     type = "text",
     step,
     min,
@@ -162,9 +187,20 @@ export function ClearableInput({
     }
 
     return (
-        <div class="ClearableInput">
+        <div
+            class={cn(
+                "ClearableInput relative inline-flex max-w-full",
+                !compact && "w-full",
+            )}
+        >
             <input
                 ref={inputRef}
+                class={cn(
+                    "w-full",
+                    compact ? "min-h-9 min-w-0 p-1.5" : "py-2 pr-9.5 pl-2.5",
+                    compact && value && "pr-5.5",
+                    inputClass,
+                )}
                 id={id ?? name}
                 type={type}
                 name={name}
@@ -180,7 +216,10 @@ export function ClearableInput({
             />
             {value ? (
                 <Button
-                    class="clear-input p-0"
+                    class={cn(
+                        "clear-input absolute top-1/2 right-1 grid size-7.5 -translate-y-1/2 place-items-center border-0 bg-transparent p-0",
+                        compact && "right-0.5 w-5",
+                    )}
                     type="button"
                     aria-label={t("landing.clear", label)}
                     data-tooltip={t("landing.clear", label)}
@@ -195,12 +234,17 @@ export function ClearableInput({
 
 export function CheckboxField({
     label,
-    class: className = "text-rem-0-8",
+    class: className = "text-xs",
     onCheckedChange,
     ...inputProps
 }: CheckboxFieldProps) {
     return (
-        <label class={cx("CheckboxField", className)}>
+        <label
+            class={cn(
+                "CheckboxField inline-flex cursor-pointer items-center gap-1.5",
+                className,
+            )}
+        >
             <input
                 {...inputProps}
                 type="checkbox"

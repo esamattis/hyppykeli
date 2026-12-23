@@ -1,4 +1,3 @@
-import "./MetarHelp.css";
 import { Help } from "#app/shared/Help.tsx";
 import { t } from "#app/i18n/index.ts";
 
@@ -404,23 +403,25 @@ export function explainMetar(report: string) {
 export function MetarHelp({ report }: { report: string }) {
     return (
         <Help id="metar-help" label={t("metar.help")} wide={true}>
-            <section class="MetarHelp metar-help">
+            <section class="MetarHelp metar-help text-text">
                 <h3 class="mt-0">{t("metar.help")}</h3>
                 <code
-                    class="metar font-mono metar-report p-3"
+                    class="metar metar-report block w-full rounded-sm bg-surface-hover p-3 font-mono wrap-anywhere whitespace-normal text-muted"
                     tabindex={0}
                     aria-label="METAR"
                 >
                     {report}
                 </code>
-                <p class="metar-intro text-rem-0-8125 my-2">
+                <p class="metar-intro my-2 text-sm leading-[1.4]">
                     {t("metar.intro")}
                 </p>
-                <dl class="metar-explanations text-rem-0-8125 mb-0">
+                <dl class="metar-explanations mb-0 text-sm leading-[1.4]">
                     {explainMetar(report).map(({ code, description }) => (
-                        <div class="metar-group py-1.5">
-                            <dt class="font-heading metar font-mono">{code}</dt>
-                            <dd class="mt-0.5">{description}</dd>
+                        <div class="metar-group border-t border-border py-1.5">
+                            <dt class="metar font-mono font-heading wrap-anywhere text-muted">
+                                {code}
+                            </dt>
+                            <dd class="ms-0 mt-0.5">{description}</dd>
                         </div>
                     ))}
                 </dl>

@@ -1,4 +1,3 @@
-import "./Info.css";
 import { coordinateDistance } from "#app/shared/coordinates.ts";
 import { focusMapAt } from "#app/map/navigation.ts";
 import { whenAll } from "#app/shared/values.ts";
@@ -16,7 +15,10 @@ export function Info() {
     const metar = METARS.value?.[0];
 
     return (
-        <footer class="Info" id="info">
+        <footer
+            class="Info w-full max-w-full leading-[1.8] [grid-area:info]"
+            id="info"
+        >
             {STATION_NAME.value ? (
                 <>
                     {t("footer.observationStation")}{" "}

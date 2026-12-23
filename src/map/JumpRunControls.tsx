@@ -1,9 +1,10 @@
-import "./JumpRunControls.css";
+import { cn } from "#app/shared/cn.ts";
 import { DropdownMenu } from "#app/shared/DropdownMenu.tsx";
 import { ToolbarButton } from "#app/shared/ToolbarButton.tsx";
 import { t } from "#app/i18n/index.ts";
 import type { ComponentChildren } from "preact";
 import type { JumpRunControlsProps } from "#app/map/JumpRunSettingsButton.tsx";
+import { CONTROL_BOX, MAP_CONTROL } from "#app/map/controlStyles.ts";
 
 interface JumpRunPositionControlsProps extends JumpRunControlsProps {
     arrowCount: number;
@@ -12,6 +13,12 @@ interface JumpRunPositionControlsProps extends JumpRunControlsProps {
     onPosition: () => void;
     children?: ComponentChildren;
 }
+
+/** The surrounding toolbar lets touches through to the map; buttons do not. */
+export const TOOLBAR_CONTROL = `pointer-events-auto shrink-0 ${MAP_CONTROL}`;
+
+const JUMPER_BUTTON =
+    "rounded-none first:rounded-l-sm last:rounded-r-sm hover:bg-map-control-hover";
 
 type DirectionMenuProps = Pick<
     JumpRunControlsProps,
@@ -55,6 +62,7 @@ function DirectionMenu({
         <DropdownMenu
             id="jump-run-direction-menu"
             label={t("settings.jumpRunDirection")}
+            triggerClass={TOOLBAR_CONTROL}
             icon="heading"
             size={24}
             pressed={directionActive}
@@ -116,10 +124,11 @@ export function JumpRunControls({
     children,
 }: JumpRunPositionControlsProps) {
     return (
-        <div class="JumpRunControls jump-run-controls text-rem-0-8">
+        <div class="JumpRunControls jump-run-controls flex flex-none flex-wrap items-center gap-1 text-xs">
             <ToolbarButton
                 label={t("toolbar.positionJumpRun")}
                 icon="location"
+                class={TOOLBAR_CONTROL}
                 disabled={!canPosition}
                 onClick={onPosition}
             />
@@ -134,19 +143,23 @@ export function JumpRunControls({
                 onResetDirection={onResetDirection}
             />
             <div
-                class="jumper-actions"
+                class={cn(
+                    "jumper-actions pointer-events-auto flex shrink-0",
+                    CONTROL_BOX,
+                )}
                 role="group"
                 aria-label={t("settings.jumpers")}
             >
                 <ToolbarButton
                     label={t("settings.addJumper")}
                     icon="plus"
+                    class={JUMPER_BUTTON}
                     onClick={onAdd}
                 />
                 <ToolbarButton
                     label={t("toolbar.removeJumper")}
                     icon="minus"
-                    class="undo-arrow"
+                    class={cn("undo-arrow", JUMPER_BUTTON)}
                     disabled={arrowCount === 0}
                     onClick={onUndo}
                 />

@@ -1,3 +1,4 @@
+import { cn } from "#app/shared/cn.ts";
 import { Button } from "#app/shared/Button.tsx";
 import { Icon } from "#app/shared/icons.tsx";
 import { t } from "#app/i18n/index.ts";
@@ -6,6 +7,10 @@ import { FreefallHelp } from "#app/map/FreefallHelp.tsx";
 import type { JumperDraft } from "#app/map/useJumpRunDrafts.ts";
 import type { JumpRunJumper } from "#app/map/types.ts";
 import type { ComponentChildren } from "preact";
+import { CELL, COLUMN_HEADING, ROW_HEADING } from "#app/shared/tableStyles.ts";
+
+/** Only as wide as the remove button. */
+const REMOVE_COLUMN = "w-9 text-end";
 
 interface JumperTableProps {
     exitHeight: number;
@@ -32,13 +37,13 @@ function ColumnHeading({
 }) {
     return (
         <th
-            class="text-rem-0-7 font-semibold"
+            class={COLUMN_HEADING}
             scope="col"
             tabindex={0}
             data-tooltip={t(`settings.${field}`)}
         >
             {children}
-            <span class="JumpRunSettingsButton-end">
+            <span>
                 <FreefallHelp field={field} />
             </span>
         </th>
@@ -55,17 +60,17 @@ export function JumperTable({
 }: JumperTableProps) {
     return (
         <>
-            <h3 class="current-jumpers-title text-rem-0-8 m-0 mt-2">
+            <h3 class="current-jumpers-title col-span-full m-0 mt-2 text-xs">
                 {t("settings.currentJumpers")}
             </h3>
             <table
-                class="jumper-table text-rem-0-8"
+                class="jumper-table col-span-full w-full table-fixed border-collapse text-xs"
                 aria-label={t("settings.jumpers")}
             >
                 <thead>
                     <tr>
                         <th
-                            class="text-rem-0-7 font-semibold"
+                            class={cn(COLUMN_HEADING, "first:w-[3ch]")}
                             scope="col"
                             aria-label={t("settings.jumpers")}
                         >
@@ -78,7 +83,7 @@ export function JumperTable({
                             {t("toolbar.opening")} (m)
                         </ColumnHeading>
                         <th
-                            class="text-rem-0-7 font-semibold"
+                            class={cn(COLUMN_HEADING, REMOVE_COLUMN)}
                             scope="col"
                             aria-label={t("common.remove")}
                         />
@@ -87,7 +92,9 @@ export function JumperTable({
                 <tbody>
                     {drafts.map((draft, index) => (
                         <tr aria-label={t("settings.jumper", index + 1)}>
-                            <th scope="row">{index + 1}</th>
+                            <th class={ROW_HEADING} scope="row">
+                                {index + 1}
+                            </th>
                             <FreefallFields
                                 exitHeight={exitHeight}
                                 openingDraft={draft.openingHeight}
@@ -100,10 +107,10 @@ export function JumperTable({
                                     onChange(index, field, value)
                                 }
                             />
-                            <td>
+                            <td class={cn(CELL, REMOVE_COLUMN)}>
                                 <Button
                                     type="button"
-                                    class="remove-jumper p-0"
+                                    class="remove-jumper inline-flex size-9 items-center justify-center border-0 p-0 text-text hover:bg-surface-hover"
                                     aria-label={t(
                                         "settings.removeJumper",
                                         index + 1,

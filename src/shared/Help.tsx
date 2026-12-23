@@ -1,5 +1,4 @@
-import { cx } from "#app/shared/cx.ts";
-import "./Help.css";
+import { cn } from "#app/shared/cn.ts";
 import { Button } from "#app/shared/Button.tsx";
 import { t } from "#app/i18n/index.ts";
 import { Dialog } from "#app/shared/Dialog.tsx";
@@ -13,6 +12,9 @@ export function Help(props: {
     tooltip?: string;
     id?: string;
     wide?: boolean;
+    /** Classes of the help button. */
+    class?: string;
+    dialogClass?: string;
 }) {
     const ref = useRef<HTMLDialogElement>(null);
 
@@ -23,7 +25,11 @@ export function Help(props: {
     return (
         <>
             <Button
-                class="Help help p-1"
+                class={cn(
+                    "Help help mx-1 my-0 inline-flex size-7 shrink-0 items-center justify-center rounded-full border-0 bg-transparent p-1 align-middle",
+                    "hover:bg-surface-hover hover:text-primary-hover",
+                    props.class,
+                )}
                 type="button"
                 onClick={open}
                 id={props.id}
@@ -35,12 +41,14 @@ export function Help(props: {
             </Button>
             <Dialog
                 dialogRef={ref}
-                class={cx(
-                    "Help",
-                    props.wide ? "help-dialog-wide font-normal" : "font-normal",
+                class={cn(
+                    "Help mx-auto mt-5 mb-0 w-[clamp(300px,400px,95vw)] font-normal whitespace-normal",
+                    props.wide &&
+                        "help-dialog-wide min-[700px]:w-[min(720px,90vw)]",
+                    props.dialogClass,
                 )}
             >
-                <div class="help-content text-initial font-sans font-initial not-italic Help-end">
+                <div class="help-content w-full font-sans text-base leading-normal font-normal tracking-normal not-italic">
                     {props.children}
                 </div>
             </Dialog>

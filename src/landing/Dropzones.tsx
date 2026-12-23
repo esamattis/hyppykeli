@@ -1,4 +1,3 @@
-import "./Dropzones.css";
 import {
     completeDropzones,
     dropzoneHref,
@@ -14,8 +13,11 @@ function DropzoneList({ dropzones }: { dropzones: LandingDropzone[] }) {
             {[...dropzones]
                 .sort((a, b) => a.name.localeCompare(b.name))
                 .map((dz) => (
-                    <p class="py-3 px-4 my-2 mx-0" key={dz.name}>
-                        <a class="text-em-1-2" href={dropzoneHref(dz)}>
+                    <p
+                        class="mx-0 my-2 rounded-sm border border-border bg-surface-soft px-4 py-3"
+                        key={dz.name}
+                    >
+                        <a class="text-xl" href={dropzoneHref(dz)}>
                             {dz.name}
                         </a>{" "}
                         {typeof dz.description === "function"
@@ -35,7 +37,7 @@ export function Dropzones({
     return (
         <>
             <h2>{t("landing.dropzones")}</h2>
-            <p class="mt-0 text-em-0-8">{t("landing.mapHelp")}</p>
+            <p class="mt-0 text-xs">{t("landing.mapHelp")}</p>
             <DropzoneCoordinateMap onSelect={onSelect} />
             <p>{t("landing.complete")}</p>
             <DropzoneList dropzones={completeDropzones} />

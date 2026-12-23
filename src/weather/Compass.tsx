@@ -1,5 +1,4 @@
-import { cx } from "#app/shared/cx.ts";
-import "./Compass.css";
+import { cn } from "#app/shared/cn.ts";
 import { CheckboxField } from "#app/shared/FormFields.tsx";
 import { ANIMATIONS_RUNNING } from "#app/state/animations.ts";
 import { FromNow } from "#app/shared/FromNow.tsx";
@@ -177,21 +176,30 @@ export function Compass({
 
     const defaultId = floating ? "hovered-compass" : "compass";
 
-    const compassClass = cx(
-        "compass",
-        floating && "floating",
+    const compassClass = cn(
+        "Compass compass relative m-0 flex w-full max-w-full flex-1 flex-col justify-between rounded-panel bg-surface p-0.5",
+        // Keep animated SVG bounds from widening the page.
+        "overflow-clip",
+        floating &&
+            "floating pointer-events-none fixed top-[5px] right-[5px] z-100 w-[100px] shadow-floating",
         animated && "animations-enabled",
         animated && active && "animations-running",
     );
 
-    const svgClass = cx(bouncing && "bouncing", spinning && "spinning");
+    const svgClass = cn(
+        "aspect-square w-[min(100%,300px)] origin-center self-center",
+        !floating && "my-auto",
+        bouncing && "bouncing animate-compass-bounce",
+        spinning && "spinning animate-compass-spin",
+        bouncing && spinning && "animate-compass-bounce-spin",
+        (bouncing || spinning) &&
+            (active
+                ? "will-change-[translate,rotate]"
+                : "[animation-play-state:paused]!"),
+    );
 
     return (
-        <div
-            ref={compassRef}
-            id={id ?? defaultId}
-            class={cx("Compass", compassClass)}
-        >
+        <div ref={compassRef} id={id ?? defaultId} class={compassClass}>
             <svg
                 class={svgClass}
                 viewBox="0 0 400 400"
@@ -217,7 +225,7 @@ export function Compass({
     );
 }
 
-const CARDINAL_CLASS = "font-bold font-monospace text-px-40";
+const CARDINAL_CLASS = "font-bold font-monospace text-[40px]";
 
 /** The limit circles and direction labels. */
 function CompassDial() {
@@ -279,17 +287,17 @@ function CompassDial() {
                 E
             </text>
             {LANGUAGE.value === "fi" && (
-                <g class="compass-intercardinal">
-                    <text class="font-monospace text-px-12" x="327" y="73">
+                <g class="compass-intercardinal fill-text [dominant-baseline:middle] [text-anchor:middle]">
+                    <text class="font-monospace text-[12px]" x="327" y="73">
                         koillinen
                     </text>
-                    <text class="font-monospace text-px-12" x="327" y="327">
+                    <text class="font-monospace text-[12px]" x="327" y="327">
                         kaakko
                     </text>
-                    <text class="font-monospace text-px-12" x="73" y="327">
+                    <text class="font-monospace text-[12px]" x="73" y="327">
                         lounas
                     </text>
-                    <text class="font-monospace text-px-12" x="73" y="73">
+                    <text class="font-monospace text-[12px]" x="73" y="73">
                         luode
                     </text>
                 </g>
@@ -313,7 +321,7 @@ function CompassReadings({
                 y="170"
                 text-anchor="middle"
                 fill="var(--color-text)"
-                class="compass-observations-gust text-px-24 font-bold"
+                class="compass-observations-gust hidden text-[24px] font-bold"
             >
                 {gust}
             </text>
@@ -322,7 +330,7 @@ function CompassReadings({
                 y="240"
                 text-anchor="middle"
                 fill="var(--color-text)"
-                class="compass-observations-speed text-px-20"
+                class="compass-observations-speed hidden text-[20px]"
             >
                 {speed}
             </text>
@@ -343,45 +351,58 @@ function CompassControls({
     observation: WeatherData | undefined;
 }) {
     return (
-        <div class="compass-controls mt-3">
+        <div class="compass-controls mt-3 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-1">
             <CheckboxField
-                class="compass-animation-toggle text-rem-0-8"
+                class="compass-animation-toggle gap-1 self-start p-1 text-xs"
                 label={t("compass.animation")}
                 checked={animated}
                 onCheckedChange={setAnimationEnabled}
             />
-            <div class="summary-time text-rem-0-85">
+            <div class="summary-time text-center text-sm text-muted">
                 {observation && <FromNow date={observation.time} />}
             </div>
-            <Help>
+            <Help class="m-0">
                 <CompassHelp />
             </Help>
         </div>
     );
 }
 
+const LEGEND_ITEM = "flex items-center gap-2";
+
+const LEGEND_SWATCH = "compass-legend-swatch size-4 shrink-0 rounded-full";
+
 function CompassHelp() {
     return (
         <div class="CompassHelp">
             <p>{t("compass.help")}</p>
-            <ul class="compass-legend p-0 my-3">
-                <li>
+            <ul class="compass-legend my-3 grid list-none gap-2 p-0">
+                <li class={LEGEND_ITEM}>
                     <span
-                        class="compass-legend-swatch compass-legend-success"
+                        class={cn(
+                            LEGEND_SWATCH,
+                            "compass-legend-success bg-success",
+                        )}
                         aria-hidden="true"
                     />
                     {t("compass.legendSuccess")}
                 </li>
-                <li>
+                <li class={LEGEND_ITEM}>
                     <span
-                        class="compass-legend-swatch compass-legend-warning"
+                        class={cn(
+                            LEGEND_SWATCH,
+                            "compass-legend-warning bg-warning",
+                        )}
                         aria-hidden="true"
                     />
                     {t("compass.legendWarning")}
                 </li>
-                <li>
+                <li class={LEGEND_ITEM}>
                     <span
-                        class="compass-legend-swatch compass-legend-danger"
+                        class={cn(
+                            LEGEND_SWATCH,
+                            "compass-legend-danger bg-danger",
+                        )}
                         aria-hidden="true"
                     />
                     {t("compass.legendDanger")}
@@ -440,7 +461,14 @@ function NeedlePolygon(props: {
     return (
         <polygon
             ref={polygonRef}
-            class={timeline ? "animated" : ""}
+            class={cn(
+                timeline &&
+                    "animated [transform-origin:200px_200px] [transform-box:view-box]",
+                timeline && !props.paused && "will-change-transform",
+                props.animation &&
+                    !timeline &&
+                    "transition-[fill] duration-200",
+            )}
             points={
                 timeline
                     ? polygonPoints(MIN_NEEDLE_LENGTH)
@@ -656,7 +684,7 @@ function GustNeedle({
     }
 
     return (
-        <g class={`gust-needle ${history ? "historic" : ""}`}>
+        <g class={cn("gust-needle", history && "historic")}>
             <NeedlePolygon
                 gust={gust}
                 direction={obs.direction}

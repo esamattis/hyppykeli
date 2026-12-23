@@ -1,4 +1,4 @@
-import "./UpperWindTable.css";
+import { cn } from "#app/shared/cn.ts";
 import { WindBarb } from "#app/map/WindBarb.tsx";
 import { getJumpRunExitHeight } from "#app/map/mapState.ts";
 import { DROPZONE_ELEVATION } from "#app/state/query.ts";
@@ -44,7 +44,7 @@ interface WindColumn {
     hour: string;
     data: AverageWindSpeeds;
     isCurrentBlock: boolean;
-    columnClass: string;
+    columnClass: ColumnClass;
 }
 
 interface WindRow {
@@ -63,12 +63,35 @@ const PRESSURE_LEVELS = WIND_LEVELS.map(({ level, height }) => ({
 
 const TIME_SLOTS = [0, 3, 6, 9, 12, 15, 18, 21];
 
+/** Green, yellow, orange and red. */
 const WIND_SPEED_CLASSES = [
-    "wind-low",
-    "wind-medium",
-    "wind-high",
-    "wind-very-high",
+    "wind-low bg-wind-low",
+    "wind-medium bg-wind-medium",
+    "wind-high bg-wind-high",
+    "wind-very-high bg-wind-very-high",
 ];
+
+const CELL = "border border-border px-2 py-1.5 text-center";
+
+const HEADING = cn(CELL, "bg-surface-hover");
+
+/** The altitudes stay visible when the table scrolls sideways. */
+const FIRST_COLUMN = "sticky left-0 z-1";
+
+type ColumnClass = "" | "past-column" | "current-column";
+
+const COLUMN_HEADINGS: Record<ColumnClass, string> = {
+    "": "",
+    "past-column": "text-muted",
+    "current-column": "border-x-2 border-t-2 border-x-primary border-t-primary",
+};
+
+const COLUMN_CELLS: Record<ColumnClass, string> = {
+    "": "",
+    "past-column": "opacity-50",
+    "current-column":
+        "border-x-2 border-x-primary group-last/row:border-b-2 group-last/row:border-b-primary",
+};
 
 const ON_CANOPY_HEIGHTS = ["110", "800"];
 const FREE_FALL_HEIGHTS = ["1500", "3000", "4200", "5500", "7000"];
@@ -278,12 +301,14 @@ export function WindCell({
     hourly = false,
 }: {
     data?: WindReading;
-    columnClass: string;
+    columnClass: ColumnClass;
     height: string;
     hourly?: boolean;
 }) {
     if (!data) {
-        return <td class={columnClass}>-</td>;
+        return (
+            <td class={cn(columnClass, CELL, COLUMN_CELLS[columnClass])}>-</td>
+        );
     }
 
     const { speed, direction } = data;
@@ -296,14 +321,17 @@ export function WindCell({
 
     return (
         <td
-            class={`WindCell wind-cell ${columnClass} ${getWindSpeedClass(
-                speedInMS,
-                height,
-            )}`}
+            class={cn(
+                "WindCell wind-cell",
+                columnClass,
+                CELL,
+                COLUMN_CELLS[columnClass],
+                getWindSpeedClass(speedInMS, height),
+            )}
         >
             {isNullish(speed) && isNullish(direction) ? null : (
                 <div
-                    class="wind-direction"
+                    class="wind-direction flex items-center justify-center [&>svg]:h-[45px] [&>svg]:w-10"
                     tabindex={isNullish(direction) ? undefined : 0}
                     data-tooltip={directionLabel}
                     aria-label={directionLabel}
@@ -312,7 +340,7 @@ export function WindCell({
                 </div>
             )}
             {isNullish(speed) ? null : (
-                <div class="wind-speed text-rem-0-5">{speedInMS} m/s</div>
+                <div class="wind-speed text-3xs">{speedInMS} m/s</div>
             )}
         </td>
     );
@@ -328,7 +356,7 @@ function getColumnClass({
     hour: string;
     isCurrentBlock: boolean;
     firstUpcomingHour: number;
-}) {
+}): ColumnClass {
     if (!day.isToday) {
         return day.isPast ? "past-column" : "";
     }
@@ -424,8 +452,11 @@ function WindTableRow({
     hourly: boolean;
 }) {
     return (
-        <tr>
-            <th scope="row" class="pressure-cell font-bold">
+        <tr class="group/row">
+            <th
+                scope="row"
+                class={cn("pressure-cell font-bold", HEADING, FIRST_COLUMN)}
+            >
                 {isNullish(altitude) ? (
                     pressure
                 ) : (
@@ -494,20 +525,26 @@ export function WindTable({
 
     return (
         <div
-            class="WindTable wind-table-scroll"
+            class="WindTable wind-table-scroll isolate mb-5 max-h-[70vh] overflow-auto"
             tabindex={0}
             aria-label={t("highWinds.title")}
         >
             <table
-                class={`wind-table ${hourly ? "upperwinds-raw" : "upperwinds-compact"}`}
+                class={cn(
+                    "wind-table border-collapse whitespace-nowrap",
+                    hourly ? "upperwinds-raw" : "upperwinds-compact",
+                )}
             >
-                <thead>
+                <thead class="sticky top-0 z-2">
                     <tr>
-                        <th />
+                        <th class={cn(HEADING, FIRST_COLUMN, "z-3")} />
                         {visibleDays.map((day) => (
                             <th
                                 id={day.id}
-                                class="wind-table-title font-bold"
+                                class={cn(
+                                    "wind-table-title font-bold",
+                                    HEADING,
+                                )}
                                 scope="colgroup"
                                 colspan={day.columns.length}
                             >
@@ -516,12 +553,22 @@ export function WindTable({
                         ))}
                     </tr>
                     <tr>
-                        <th scope="col">m</th>
+                        <th
+                            scope="col"
+                            class={cn(HEADING, FIRST_COLUMN, "z-3")}
+                        >
+                            m
+                        </th>
                         {columns.map((column) => (
                             <th
                                 key={column.key}
                                 scope="col"
-                                class={`time-header ${column.columnClass}`}
+                                class={cn(
+                                    "time-header min-w-20",
+                                    column.columnClass,
+                                    HEADING,
+                                    COLUMN_HEADINGS[column.columnClass],
+                                )}
                             >
                                 {getColumnLabel(column, hourly, currentHour)}
                             </th>

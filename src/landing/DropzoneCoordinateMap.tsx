@@ -1,4 +1,3 @@
-import "./DropzoneCoordinateMap.css";
 import type { LatLngTuple } from "leaflet";
 import type { JSX } from "preact";
 import { useState } from "preact/hooks";
@@ -44,13 +43,16 @@ export function DropzoneCoordinateMap({
     return (
         <>
             <div
-                class="DropzoneCoordinateMap mb-4"
+                class="DropzoneCoordinateMap relative mb-4 h-[min(48vh,420px)] min-h-[280px] overflow-hidden rounded-sm border border-border"
                 role="region"
                 aria-label={t("landing.mapRegion")}
             >
-                <div class="map-canvas" ref={containerRef} />
+                <div
+                    class="map-canvas h-full cursor-crosshair"
+                    ref={containerRef}
+                />
                 <Button
-                    class="location-button p-0"
+                    class="location-button absolute top-3 right-3 z-1000 grid size-11 place-items-center p-0 shadow-panel"
                     id="get-location"
                     type="button"
                     aria-label={t("landing.useLocation")}

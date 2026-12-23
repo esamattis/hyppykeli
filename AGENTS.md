@@ -77,15 +77,33 @@ rules marked with (lint).
 
 ## Styles
 
-Each component imports its own `Component.css`, which wraps its rules in
-`@layer components { @scope (.ComponentName) { … } }`. Put the matching class on
-the component's root element and never use one scope name for two elements. Add
-`to (.ComponentName-end > *)` to keep rules out of supplied children. Prefix
-keyframe names, because `@scope` does not isolate them.
+Style with Tailwind utilities in the JSX. The theme, element defaults, keyframes
+and custom variants are in `src/styles/base.css`.
 
-Users can write their own CSS against existing IDs and classes, so keep those.
-Colors, fonts and spacing come from the variables in `src/styles/base.css`;
-canvas and map code reads them with `getTheme()` in `src/styles/tokens.ts`.
+- Combine classes with `cn()` from `src/shared/cn.ts`, never with template
+  strings. It drops empty values and lets later utilities replace earlier ones,
+  so components put `props.class` last. Tokens added to the theme's text, weight,
+  radius or shadow scales must also be listed in `cn.ts`.
+- Text sizes are Tailwind's `text-xs` to `text-2xl`, plus `text-3xs` and
+  `text-2xs` for dense map and table labels, and the fluid `text-reading` and
+  `text-heading`. They set no line height. Use a one-off value such as
+  `text-[0.65em]` only for text sized by its parent or inside an SVG drawing.
+- Tailwind's preflight reset is left out, so browser defaults apply. In
+  particular, a border on one side needs `border-0` before `border-t-3` when it
+  also sets a border style.
+- `desktop:` starts at 900px. Map controls follow the width of the map instead:
+  `@max-[700px]/dropzone-map:`.
+- `hover:` applies only on devices that can hover.
+- Classes used by several components are constants, such as `PANEL`
+  (`src/shared/panel.ts`), `MAP_CONTROL` (`src/map/controlStyles.ts`) and
+  `src/shared/tableStyles.ts`.
+- Write a CSS file only for elements we do not render: `src/map/leaflet.css` and
+  `src/map/DropzoneMapLayers.css` style the DOM that Leaflet creates.
+
+Users can write their own CSS against existing IDs and classes such as
+`map-frame`, so keep those next to the utilities. Colors, fonts and sizes come
+from the theme variables; canvas and map code reads them with `getTheme()` in
+`src/styles/tokens.ts`.
 
 Tooltips use the `data-tooltip` attribute, not `title`.
 

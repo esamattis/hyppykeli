@@ -1,4 +1,4 @@
-import "./WakeLockToggle.css";
+import { cn } from "#app/shared/cn.ts";
 import {
     WAKE_LOCK_ACTIVE,
     WAKE_LOCK_FAILED,
@@ -12,9 +12,13 @@ import { t } from "#app/i18n/index.ts";
 
 interface WakeLockToggleProps {
     compact?: boolean;
+    class?: string;
 }
 
-export function WakeLockToggle({ compact = false }: WakeLockToggleProps) {
+export function WakeLockToggle({
+    compact = false,
+    class: className,
+}: WakeLockToggleProps) {
     if (!supportsWakeLock()) {
         return null;
     }
@@ -27,7 +31,12 @@ export function WakeLockToggle({ compact = false }: WakeLockToggleProps) {
         <Button
             aria-label={label}
             data-tooltip={label}
-            class={`WakeLockToggle wake-lock-toggle p-0${compact ? " compact" : ""}`}
+            class={cn(
+                "WakeLockToggle wake-lock-toggle inline-flex flex-none items-center justify-center border-0 bg-transparent p-0 text-text",
+                "hover:bg-surface-hover aria-pressed:text-primary",
+                compact ? "compact size-9" : "size-11",
+                className,
+            )}
             aria-pressed={WAKE_LOCK_ACTIVE.value}
             disabled={WAKE_LOCK_PENDING.value}
             onClick={toggleWakeLock}

@@ -1,4 +1,4 @@
-import "./MapCloudSummary.css";
+import { cn } from "#app/shared/cn.ts";
 import { Button } from "#app/shared/Button.tsx";
 import { DROPZONE_ELEVATION } from "#app/state/query.ts";
 import { FromNow } from "#app/shared/FromNow.tsx";
@@ -13,6 +13,7 @@ import {
 import { getOpenMeteoCloudProfile } from "#app/weather/providers/openMeteo.ts";
 import { METARS, OM_DATA } from "#app/weather/state.ts";
 import { useState } from "preact/hooks";
+import { MAP_CONTROL } from "#app/map/controlStyles.ts";
 
 /** The latest METAR, or the Open-Meteo forecast when it says nothing on clouds. */
 function readCloudSource() {
@@ -67,13 +68,16 @@ function CloudDetails({ source }: { source: CloudSource }) {
 
     return (
         <>
-            <div class="map-cloud-source text-rem-0-65 mb-1">
+            <div class="map-cloud-source mb-1 flex justify-between gap-3 text-2xs text-muted">
                 <span data-tooltip={source.report}>{source.name}</span>
                 <span data-tooltip={clock}>
                     <FromNow date={source.time} showClock={false} />
                 </span>
             </div>
-            <div class="map-cloud-layers" aria-label={t("weather.clouds")}>
+            <div
+                class="map-cloud-layers flex flex-wrap gap-3 [&_.map-cloud-height]:ms-auto"
+                aria-label={t("weather.clouds")}
+            >
                 {source.layers}
             </div>
         </>
@@ -88,7 +92,6 @@ export function MapCloudSummary() {
     }
 
     const label = t(minimized ? "cloud.restore" : "cloud.minimize");
-    const sizeClass = minimized ? "minimized p-0" : "px-2 py-1.5";
 
     const icon = source.phenomenon
         ? metarPhenomenonIcons[source.phenomenon]
@@ -97,7 +100,16 @@ export function MapCloudSummary() {
     return (
         <Button
             type="button"
-            class={`MapCloudSummary map-cloud-summary text-rem-0-75 font-inherit ${sizeClass}`}
+            class={cn(
+                "MapCloudSummary map-cloud-summary absolute top-3 left-1/2 z-700 hidden -translate-x-1/2 text-left text-xs leading-[1.3] text-text",
+                // Leaves room for the controls on both sides.
+                "w-max max-w-[calc(100%-2*(36px+--spacing(5)))]",
+                "map-busy:invisible focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                MAP_CONTROL,
+                minimized
+                    ? "minimized size-9 place-items-center p-0 map-overlays:grid"
+                    : "px-2 py-1.5 map-overlays:block",
+            )}
             aria-label={label}
             data-tooltip={label}
             aria-expanded={!minimized}

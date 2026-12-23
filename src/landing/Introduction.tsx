@@ -1,13 +1,15 @@
-import "./Introduction.css";
-
 /**
  * Both languages are always in the markup so search engines find either one.
- * CSS shows the one matching <html lang>.
+ * CSS shows the one matching <html lang>, which src/headInit.ts sets before the
+ * first paint.
  */
 export function Introduction() {
     return (
         <>
-            <section class="Introduction" lang="en">
+            <section
+                class="Introduction contents [html[lang=fi]_&]:hidden"
+                lang="en"
+            >
                 <p>
                     Hyppykeli.fi is a weather service for skydivers, providing
                     current observations and forecasts for wind gusts,
@@ -36,7 +38,10 @@ export function Introduction() {
                     <a href="https://github.com/esamattis/hyppykeli">GitHub.</a>
                 </p>
             </section>
-            <section class="Introduction" lang="fi">
+            <section
+                class="Introduction contents [html:not([lang=fi])_&]:hidden"
+                lang="fi"
+            >
                 <p>
                     Hyppykeli.fi on laskuvarjohyppääjien sääpalvelu, joka
                     tarjoaa ajankohtaisia havaintotietoja sekä ennusteita tuulen

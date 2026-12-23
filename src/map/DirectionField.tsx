@@ -20,7 +20,7 @@ export function DirectionField({
         <FormField
             id={id}
             label={t("settings.jumpRunDirection")}
-            class="direction-field"
+            class="direction-field col-span-full grid-cols-1"
             labelClassName="setting-label"
             help={
                 <FieldHelp title={t("settings.jumpRunDirection")} wide={true}>
@@ -28,9 +28,10 @@ export function DirectionField({
                 </FieldHelp>
             }
         >
-            <span class="direction-row">
+            <span class="direction-row flex items-center gap-3">
                 <input
                     type="range"
+                    class="min-w-0 flex-1"
                     id={id}
                     aria-label={t("settings.jumpRunDirection")}
                     min="0"
@@ -41,9 +42,9 @@ export function DirectionField({
                         onChange(Number(event.currentTarget.value))
                     }
                 />
-                <span class="direction-reading text-rem-0-8">
+                <span class="direction-reading inline-flex min-w-[6ch] items-center gap-1.5 text-xs whitespace-nowrap">
                     <WindArrow direction={arrowOrigin} />
-                    <output class="direction-value">
+                    <output class="direction-value tabular-nums">
                         {Math.round(direction)}°
                     </output>
                 </span>

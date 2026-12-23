@@ -21,7 +21,7 @@ export function WingsuitFields({
             <SettingField
                 id={`${idPrefix}-wingsuit-glide`}
                 label={t("settings.wingsuitGlideRatio")}
-                class="setting-with-help wingsuit-glide-field"
+                class="setting-with-help wingsuit-glide-field col-start-1"
                 tooltip={t("settings.wingsuitGlideRatioTooltip")}
                 wideHelp={true}
                 help={<p>{t("settings.wingsuitGlideRatioHelp")}</p>}
@@ -68,7 +68,7 @@ export function CanopyFields({
             <SettingField
                 id={`${idPrefix}-canopy-glide`}
                 label={t("settings.canopyGlideRatio")}
-                class="setting-with-help canopy-glide-field"
+                class="setting-with-help canopy-glide-field col-start-1"
                 tooltip={t("settings.canopyGlideRatioTooltip")}
                 wideHelp={true}
                 help={<p>{t("settings.canopyGlideRatioHelp")}</p>}

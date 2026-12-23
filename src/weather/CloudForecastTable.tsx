@@ -1,4 +1,4 @@
-import "./CloudForecastTable.css";
+import { cn } from "#app/shared/cn.ts";
 import { DROPZONE_ELEVATION } from "#app/state/query.ts";
 import { getJumpRunExitHeight } from "#app/map/mapState.ts";
 import { Help } from "#app/shared/Help.tsx";
@@ -38,8 +38,27 @@ interface FmiCoverRow {
     values: (number | undefined)[];
 }
 
+/** The row headings stay visible when the table scrolls sideways. */
+const FIRST_COLUMN =
+    "sticky left-0 z-1 bg-surface-soft px-1.5 py-1 text-left whitespace-nowrap";
+
+const ROW_HEADING = cn(
+    FIRST_COLUMN,
+    "min-w-[9ch] font-normal whitespace-normal text-muted",
+);
+
+const HOUR_CELL = "w-11 min-w-0 px-0 py-1 text-center whitespace-nowrap";
+
+const GROUP_START = "border-t-3 border-t-border";
+
+/** Outline the hovered row over its shaded cells. */
+const ROW_OUTLINE =
+    "hover:[&>td]:relative hover:*:after:pointer-events-none hover:*:after:absolute hover:*:after:inset-0 hover:*:after:z-2 hover:*:after:border-y-2 hover:*:after:border-primary hover:[&>:first-child]:after:border-s-2 hover:[&>:last-child]:after:border-e-2";
+
+const ALTITUDE_LABEL = "forecast-altitude-label font-semibold text-text";
+
 function dayStartClass(dayStart: boolean | undefined) {
-    return dayStart ? " forecast-day-start" : "";
+    return dayStart && "forecast-day-start border-s-2 border-s-border";
 }
 
 function getOpenMeteoRows(forecasts: WeatherData[]) {
@@ -126,15 +145,23 @@ function getFmiCoverRows(forecasts: WeatherData[]): FmiCoverRow[] {
 function CoverCells({
     values,
     dayStarts,
+    class: className,
 }: {
     values: (number | null | undefined)[];
     dayStarts: boolean[];
+    class?: string;
 }) {
     return (
         <>
             {values.map((percentage, index) => (
                 <td
-                    class={`forecast-reading${dayStartClass(dayStarts[index])}`}
+                    class={cn(
+                        "forecast-reading relative h-7",
+                        HOUR_CELL,
+                        "p-0",
+                        dayStartClass(dayStarts[index]),
+                        className,
+                    )}
                 >
                     {isNullish(percentage) ? (
                         "—"
@@ -149,7 +176,7 @@ function CoverCells({
 
 function SourceLabel({ source }: { source: string }) {
     return (
-        <span class="forecast-source-label text-rem-0-6 font-medium mt-1 mb-1">
+        <span class="forecast-source-label my-1 block text-2xs leading-none font-medium tracking-[0.03em] text-muted">
             {source}
         </span>
     );
@@ -163,8 +190,8 @@ function CondensationRow({
     dayStarts: boolean[];
 }) {
     return (
-        <tr class="forecast-group-start">
-            <th class="font-normal" scope="row">
+        <tr class={cn("forecast-group-start", ROW_OUTLINE)}>
+            <th class={ROW_HEADING} scope="row">
                 <SourceLabel source="FMI" />
                 {t("weather.condensationLevelShort")}
                 <Help
@@ -175,7 +202,13 @@ function CondensationRow({
                 </Help>
             </th>
             {forecasts.map((forecast, index) => (
-                <td class={`forecast-label${dayStartClass(dayStarts[index])}`}>
+                <td
+                    class={cn(
+                        "forecast-label",
+                        HOUR_CELL,
+                        dayStartClass(dayStarts[index]),
+                    )}
+                >
                     {whenAll(
                         [forecast.temperature, forecast.dewPoint],
                         (temp, dew) =>
@@ -197,12 +230,10 @@ function FmiRow({
     dayStarts: boolean[];
 }) {
     return (
-        <tr>
-            <th class="font-normal" scope="row">
+        <tr class={cn(!summary && ROW_OUTLINE)}>
+            <th class={cn(ROW_HEADING, "py-0")} scope="row">
                 {summary ? <SourceLabel source="FMI" /> : null}
-                <span class="forecast-altitude-label font-semibold">
-                    {row.altitude}
-                </span>
+                <span class={ALTITUDE_LABEL}>{row.altitude}</span>
                 <Help label={`${row.label}: ${t("common.help")}`}>
                     <h3>{row.label}</h3>
                     <p>{row.help}</p>
@@ -218,8 +249,10 @@ function FmiRow({
 function ExitRangeRow({
     openMeteoRows,
     exitHeight,
+    summary,
     dayStarts,
 }: {
+    summary: boolean;
     openMeteoRows: OpenMeteoRow[];
     exitHeight: number;
     dayStarts: boolean[];
@@ -236,12 +269,10 @@ function ExitRangeRow({
     });
 
     return (
-        <tr class="forecast-group-start">
-            <th class="font-normal" scope="row">
+        <tr class={cn("forecast-group-start", !summary && ROW_OUTLINE)}>
+            <th class={cn(ROW_HEADING, "py-0", GROUP_START)} scope="row">
                 <SourceLabel source="Open-Meteo" />
-                <span class="forecast-altitude-label font-semibold">
-                    {cloudRange}
-                </span>
+                <span class={ALTITUDE_LABEL}>{cloudRange}</span>
                 <Help
                     label={`${t("cloud.rangeCover", cloudRange)}: ${t("common.help")}`}
                 >
@@ -249,7 +280,11 @@ function ExitRangeRow({
                     <p>{t("cloud.rangeCoverHelp")}</p>
                 </Help>
             </th>
-            <CoverCells values={covers} dayStarts={dayStarts} />
+            <CoverCells
+                class={GROUP_START}
+                values={covers}
+                dayStarts={dayStarts}
+            />
         </tr>
     );
 }
@@ -264,8 +299,12 @@ function PressureLevelRow({
     const rowAltitude = layers.find((layer) => layer)?.height;
 
     return (
-        <tr>
-            <th class="font-normal" scope="row" title={`${level} hPa`}>
+        <tr class={ROW_OUTLINE}>
+            <th
+                class={cn(ROW_HEADING, "py-0")}
+                scope="row"
+                title={`${level} hPa`}
+            >
                 {isNullish(rowAltitude) ? (
                     t("common.noData")
                 ) : (
@@ -285,13 +324,13 @@ function PressureLevelRow({
 
 function CoverScale() {
     return (
-        <figure class="cloud-forecast-scale m-0 mt-3">
-            <figcaption class="text-rem-0-7 mb-1">
+        <figure class="cloud-forecast-scale m-0 mt-3 max-w-80">
+            <figcaption class="mb-1 text-xs text-muted">
                 {t("cloud.coverScale")}
             </figcaption>
-            <div class="cloud-forecast-scale-samples">
+            <div class="cloud-forecast-scale-samples grid grid-cols-6 overflow-hidden rounded-[4px] border border-border">
                 {[0, 20, 40, 60, 80, 100].map((percentage) => (
-                    <div class="cloud-forecast-scale-sample">
+                    <div class="cloud-forecast-scale-sample relative h-7">
                         <CloudCoverSquare percentage={percentage} />
                     </div>
                 ))}
@@ -322,26 +361,30 @@ export function CloudForecastTable(props: {
 
     return (
         <div
-            class={`CloudForecastTable cloud-forecast-details${summary ? " cloud-forecast-summary" : ""}`}
+            class={cn(
+                "CloudForecastTable cloud-forecast-details",
+                summary && "cloud-forecast-summary",
+            )}
         >
             <div
-                class="forecast-scroll"
+                class="forecast-scroll isolate overflow-x-auto overscroll-x-contain [scrollbar-width:thin] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
                 tabindex={0}
                 role="region"
                 aria-label={t("cloud.hourlyForecast")}
             >
-                <table class="cloud-forecast-table cloud-forecast-detail-table text-rem-0-75">
+                <table class="cloud-forecast-table cloud-forecast-detail-table w-max border-separate border-spacing-0 text-xs leading-[1.3] whitespace-nowrap tabular-nums">
                     <thead>
                         <tr>
-                            <th scope="col">{t("weather.clock")}</th>
+                            <th class={FIRST_COLUMN} scope="col">
+                                {t("weather.clock")}
+                            </th>
                             {props.forecasts.map((forecast, index) => (
                                 <th
                                     scope="col"
-                                    class={
-                                        dayStarts[index]
-                                            ? "forecast-day-start"
-                                            : ""
-                                    }
+                                    class={cn(
+                                        HOUR_CELL,
+                                        dayStartClass(dayStarts[index]),
+                                    )}
                                     data-tooltip={formatDate(forecast.time)}
                                 >
                                     {formatClock(forecast.time)}
@@ -366,6 +409,7 @@ export function CloudForecastTable(props: {
                         <ExitRangeRow
                             openMeteoRows={openMeteoRows}
                             exitHeight={exitHeight}
+                            summary={summary}
                             dayStarts={dayStarts}
                         />
                         {(summary ? [] : openMeteoRows).map((row) => (
@@ -375,7 +419,7 @@ export function CloudForecastTable(props: {
                 </table>
             </div>
             {summary ? null : <CoverScale />}
-            <p class="cloud-forecast-note text-rem-0-75 m-0 mt-2">
+            <p class="cloud-forecast-note m-0 mt-2 text-xs text-muted">
                 {t("cloud.forecastTableHelp")}
             </p>
         </div>

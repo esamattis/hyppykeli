@@ -1,4 +1,3 @@
-import "./ThemeToggle.css";
 import { Button } from "#app/shared/Button.tsx";
 import { THEME_PREFERENCE, setThemePreference } from "#app/state/theme.ts";
 import { Icon } from "#app/shared/icons.tsx";
@@ -18,7 +17,7 @@ export function ThemeToggle() {
     const label = t("theme.toggle", t(`theme.${mode}`), t(`theme.${next}`));
     return (
         <Button
-            class="ThemeToggle theme-toggle p-2"
+            class="ThemeToggle theme-toggle inline-flex size-11 flex-none items-center justify-center border-transparent bg-transparent p-2 text-text hover:bg-surface-hover"
             type="button"
             aria-label={label}
             data-tooltip={label}

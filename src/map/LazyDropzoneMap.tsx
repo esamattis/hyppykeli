@@ -1,4 +1,6 @@
-import "./LazyDropzoneMap.css";
+import { cn } from "#app/shared/cn.ts";
+import { CardHeading } from "#app/shared/CardHeading.tsx";
+import { PANEL } from "#app/shared/panel.ts";
 import { Button } from "#app/shared/Button.tsx";
 import { t } from "#app/i18n/index.ts";
 import { useEffect, useState } from "preact/hooks";
@@ -46,13 +48,16 @@ export function LazyDropzoneMap() {
     return (
         <section
             id="dropzone-map"
-            class="LazyDropzoneMap p-panel"
+            class={cn(
+                "LazyDropzoneMap min-h-[560px] [grid-area:dropzone-map]",
+                PANEL,
+            )}
             aria-label={t("map.region")}
             aria-busy={!failed}
         >
-            <div class="card-heading">
-                <h2>{t("map.title")}</h2>
-            </div>
+            <CardHeading>
+                <h2 class="m-0">{t("map.title")}</h2>
+            </CardHeading>
             <p aria-live="polite">
                 {t(failed ? "common.error" : "map.loading")}
             </p>

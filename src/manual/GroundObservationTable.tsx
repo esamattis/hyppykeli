@@ -1,3 +1,10 @@
+import { cn } from "#app/shared/cn.ts";
+import {
+    CELL,
+    COLUMN_HEADING,
+    ROW_HEADING,
+    TABLE,
+} from "#app/shared/tableStyles.ts";
 import { ClearableInput } from "#app/shared/FormFields.tsx";
 import { t } from "#app/i18n/index.ts";
 import { draftFieldName, draftInputValues } from "#app/manual/draftFields.ts";
@@ -40,6 +47,8 @@ function GroundInput({
     return (
         <ClearableInput
             name={name}
+            compact={true}
+            inputClass="pl-1"
             type="number"
             label={label}
             onClear={() => onEdit(index, field, "")}
@@ -58,7 +67,6 @@ function GroundInput({
     );
 }
 
-/** Rendered inside ManualMode, which provides the styles. */
 export function GroundObservationTable({
     observations,
     defaults,
@@ -76,11 +84,14 @@ export function GroundObservationTable({
     ];
 
     return (
-        <table class="manual-observation-table text-rem-0-8 developer-observations">
+        <table class={cn(TABLE, "developer-observations")}>
             <thead>
                 <tr>
                     {headings.map((heading) => (
-                        <th class="text-rem-0-7 font-semibold" scope="col">
+                        <th
+                            class={cn(COLUMN_HEADING, "first:w-[3.25rem]")}
+                            scope="col"
+                        >
                             {heading}
                         </th>
                     ))}
@@ -89,9 +100,11 @@ export function GroundObservationTable({
             <tbody>
                 {observations.map((observation, index) => (
                     <tr>
-                        <th scope="row">{observation.age}</th>
+                        <th class={ROW_HEADING} scope="row">
+                            {observation.age}
+                        </th>
                         {GROUND_KEYS.map((key) => (
-                            <td>
+                            <td class={CELL}>
                                 <GroundInput
                                     observation={observation}
                                     index={index}

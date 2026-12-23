@@ -1,4 +1,3 @@
-import "./PlaceSearch.css";
 import { Button } from "#app/shared/Button.tsx";
 import { usePlaceSearch } from "#app/landing/usePlaceSearch.ts";
 import { t } from "#app/i18n/index.ts";
@@ -14,12 +13,16 @@ function SearchResults({
 }) {
     return (
         <ul
-            class="search-results p-0 my-4"
+            class="search-results my-4 grid list-none gap-3 p-0"
             aria-label={t("landing.searchResults")}
         >
             {results.map((result) => (
                 <li key={`${result.lat},${result.lon},${result.display_name}`}>
-                    <Button type="button" onClick={() => onSelect(result)}>
+                    <Button
+                        class="w-full text-start whitespace-normal"
+                        type="button"
+                        onClick={() => onSelect(result)}
+                    >
                         {result.display_name}
                     </Button>
                 </li>
@@ -48,9 +51,10 @@ export function PlaceSearch({
                 aria-label={t("landing.placeSearch")}
             >
                 <label for="place-search">{t("landing.placeSearch")}</label>
-                <div class="search-controls mt-3">
+                <div class="search-controls mt-3 flex gap-3">
                     <input
                         id="place-search"
+                        class="min-w-0 flex-1"
                         type="search"
                         value={query}
                         disabled={disabled}

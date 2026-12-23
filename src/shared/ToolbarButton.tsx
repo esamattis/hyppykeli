@@ -1,4 +1,4 @@
-import "./ToolbarButton.css";
+import { cn } from "#app/shared/cn.ts";
 import { Button } from "#app/shared/Button.tsx";
 import { Icon } from "#app/shared/icons.tsx";
 import type { IconProps } from "#app/shared/icons.tsx";
@@ -35,7 +35,11 @@ export function ToolbarButton({
     return (
         <Button
             type="button"
-            class={`ToolbarButton arrow-action p-0 text-rem-0-75${className ? ` ${className}` : ""}`}
+            class={cn(
+                "ToolbarButton arrow-action inline-flex size-9 items-center justify-center border-0 bg-transparent p-0 text-xs text-text",
+                "hover:bg-surface-hover aria-pressed:text-primary",
+                className,
+            )}
             aria-label={label}
             data-tooltip={showTooltip ? label : undefined}
             aria-pressed={pressed}

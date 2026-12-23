@@ -6,7 +6,7 @@ import type { DropzoneForm } from "#app/landing/useDropzoneFields.ts";
 export function JumpRunSection({ form }: { form: DropzoneForm }) {
     return (
         <FormSection id="jumpRunGroup" title={t("landing.jumpRunGroup")}>
-            <div class="fields-grid coordinates-grid">
+            <div class="fields-grid coordinates-grid grid grid-cols-1 items-start gap-5 min-[700px]:grid-cols-3">
                 <div>
                     <DropzoneField
                         form={form}

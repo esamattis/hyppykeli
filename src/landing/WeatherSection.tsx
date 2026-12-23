@@ -19,17 +19,17 @@ function StationSourceOptions({
 }) {
     return (
         <div class="mb-4">
-            <div class="field">
+            <div class="field grid min-w-0 gap-2">
                 <span id="station-source-label" class="font-semibold">
                     {t("landing.stationSource")}
                 </span>
                 <div
-                    class="station-options"
+                    class="station-options flex flex-wrap gap-2"
                     role="radiogroup"
                     aria-labelledby="station-source-label"
                 >
                     {SOURCE_OPTIONS.map(({ source, title }) => (
-                        <label class="font-semibold text-rem-0-9 px-3 py-2">
+                        <label class="inline-flex cursor-pointer items-center gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-sm font-semibold has-checked:border-primary has-checked:bg-surface-hover has-checked:text-primary">
                             <input
                                 type="radio"
                                 name="station-source"
@@ -55,11 +55,11 @@ function StationSummary({
 
     return (
         <div
-            class="desc station-summary text-rem-0-9 px-3 py-2"
+            class="desc station-summary mt-1.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-l-3 border-border border-l-primary bg-surface px-3 py-2 text-sm leading-normal text-text"
             aria-live="polite"
         >
             <strong class="font-semibold">{station.name}</strong>
-            <span class="station-distance font-semibold text-rem-0-8 px-2 py-1">{`${km} km`}</span>
+            <span class="station-distance rounded-[4px] bg-surface-hover px-2 py-1 text-xs font-semibold whitespace-nowrap text-primary">{`${km} km`}</span>
         </div>
     );
 }
@@ -121,7 +121,7 @@ export function WeatherSection({
                 selected={stationSource}
                 onSelect={onStationSourceChange}
             />
-            <div class="fields-grid">
+            <div class="fields-grid grid grid-cols-1 items-start gap-5 min-[700px]:grid-cols-2">
                 <div>
                     <StationFields
                         form={form}

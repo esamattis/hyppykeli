@@ -13,10 +13,13 @@ export function FormSection({
     const headingId = `${id}-heading`;
 
     return (
-        <section class="form-section p-5 mb-4" aria-labelledby={headingId}>
+        <section
+            class="form-section mb-4 rounded-xl border border-border bg-surface-soft p-5"
+            aria-labelledby={headingId}
+        >
             <h3
                 id={headingId}
-                class="section-heading text-rem-1 font-semibold mt-0 mb-4"
+                class="section-heading mt-0 mb-4 text-base font-semibold text-primary"
             >
                 {title}
             </h3>

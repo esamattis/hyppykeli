@@ -1,4 +1,3 @@
-import "./Title.css";
 import { Button } from "#app/shared/Button.tsx";
 import { FormField } from "#app/shared/FormFields.tsx";
 import { Dialog } from "#app/shared/Dialog.tsx";
@@ -26,10 +25,10 @@ function Temperatures({ ground, time }: { ground: number; time?: Date }) {
 
     return (
         <span>
-            <span class="nowrap">
+            <span class="nowrap whitespace-nowrap">
                 {t("title.groundTemperature", ground.toFixed(0))}
             </span>{" "}
-            <span class="nowrap">
+            <span class="nowrap whitespace-nowrap">
                 {t("title.altitudeTemperature", temperatureAt(4).toFixed(0))}
             </span>
             <Help>
@@ -86,20 +85,23 @@ function NameDialog({ editor }: { editor: ReturnType<typeof useNameEditor> }) {
 
     return (
         <Dialog
-            class="TitleDialog"
+            class="TitleDialog w-[min(420px,calc(100vw-24px))]"
             dialogRef={editor.dialogRef}
             labelledBy={editor.titleId}
         >
             <div>
-                <h2 id={editor.titleId}>{t("title.edit")}</h2>
+                <h2 class="mt-0" id={editor.titleId}>
+                    {t("title.edit")}
+                </h2>
                 <form onSubmit={editor.save}>
                     <FormField
                         id={inputId}
                         label={t("menu.namePrompt")}
                         layout="stacked"
-                        class="name-field"
+                        class="name-field gap-2"
                     >
                         <input
+                            class="w-full min-w-0"
                             id={inputId}
                             ref={editor.inputRef}
                             name="name"
@@ -110,10 +112,10 @@ function NameDialog({ editor }: { editor: ReturnType<typeof useNameEditor> }) {
                             }
                         />
                     </FormField>
-                    <p class="name-hint text-rem-0-85">
+                    <p class="name-hint text-sm text-muted">
                         {t("title.emptyName")}
                     </p>
-                    <div class="name-actions mt-5">
+                    <div class="name-actions mt-5 flex justify-end">
                         <Button type="submit">{t("common.save")}</Button>
                     </div>
                 </form>
@@ -129,12 +131,15 @@ export function Title() {
 
     return (
         <>
-            <h1 id="title" class="Title m-0 pl-2">
-                <span class="title-details">
-                    <span class="title-name-row">
-                        <span class="title-name">{NAME}</span>
+            <h1
+                id="title"
+                class="Title m-0 flex w-full max-w-full min-w-0 flex-1 flex-wrap items-baseline gap-x-3 pl-2 [word-break:break-word]"
+            >
+                <span class="title-details max-w-full min-w-0">
+                    <span class="title-name-row flex items-start">
+                        <span class="title-name block min-w-0">{NAME}</span>
                         <Button
-                            class="edit-name p-1"
+                            class="edit-name relative top-1 inline-flex size-6 flex-none items-center justify-center rounded-full border-0 bg-transparent p-1 hover:bg-surface-hover hover:text-primary-hover"
                             type="button"
                             aria-label={t("title.edit")}
                             data-tooltip={t("title.edit")}
@@ -144,14 +149,14 @@ export function Title() {
                             <Icon name="pen" size={12} />
                         </Button>
                     </span>
-                    <span class="title-elevation text-rem-0-75 font-normal">
+                    <span class="title-elevation block text-xs font-normal text-muted">
                         {t(
                             "title.elevation",
                             String(Math.round(DROPZONE_ELEVATION.value)),
                         )}
                     </span>
                 </span>
-                <span class="title-temp text-em-0-65 mobile:text-rem-1-15 font-mono">
+                <span class="title-temp block min-w-0 shrink-0 font-mono text-[0.65em] whitespace-nowrap text-muted max-desktop:text-lg">
                     {isNullish(temperature) ? null : (
                         <Temperatures ground={temperature} time={time} />
                     )}

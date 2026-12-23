@@ -1,4 +1,3 @@
-import "./FullscreenToggle.css";
 import { Button } from "#app/shared/Button.tsx";
 import { Icon } from "#app/shared/icons.tsx";
 import { t } from "#app/i18n/index.ts";
@@ -43,7 +42,7 @@ export function FullscreenToggle() {
 
     return (
         <Button
-            class="FullscreenToggle fullscreen-toggle p-2"
+            class="FullscreenToggle fullscreen-toggle inline-flex size-11 flex-none items-center justify-center border-transparent bg-transparent p-2 text-text hover:bg-surface-hover"
             aria-label={label}
             data-tooltip={label}
             onClick={toggle}

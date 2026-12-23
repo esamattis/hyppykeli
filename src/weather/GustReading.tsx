@@ -1,5 +1,5 @@
-import "./GustReading.css";
-import { getWarningLevel } from "#app/weather/calculations.ts";
+import { cn } from "#app/shared/cn.ts";
+import { gustWarningClass } from "#app/weather/warningColors.ts";
 import { LATEST_OBSERVATION } from "#app/weather/state.ts";
 
 export function GustReading() {
@@ -7,13 +7,13 @@ export function GustReading() {
     return (
         <span class="GustReading">
             <span
-                class={
-                    "latest-value text-reading font-heading latest-gust " +
-                    getWarningLevel(gust ?? 0)
-                }
+                class={cn(
+                    "latest-value latest-gust flex items-baseline gap-1 text-reading font-heading whitespace-nowrap tabular-nums",
+                    gustWarningClass(gust),
+                )}
             >
                 {gust?.toFixed(0) ?? "-"}
-                <span class="unit text-em-0-65 font-normal">m/s</span>
+                <span class="unit text-[0.65em] font-normal">m/s</span>
             </span>
         </span>
     );

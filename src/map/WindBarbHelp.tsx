@@ -18,7 +18,7 @@ export function WindBarbHelp() {
             <p>{t("map.windBarbDirectionHelp")}</p>
             <p>{t("map.windBarbSpeedHelp")}</p>
             {examples.map((example) => (
-                <p class="wind-barb-legend">
+                <p class="wind-barb-legend flex items-center gap-2">
                     <WindBarb
                         speed={example.speed}
                         direction={example.direction}

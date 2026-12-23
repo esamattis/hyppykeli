@@ -20,7 +20,10 @@ export function MapErrorsDialog({
             labelledBy={titleId}
         >
             <h2 id={titleId}>{t("toolbar.errors")}</h2>
-            <ul class="error-dialog-list" role="alert">
+            <ul
+                class="error-dialog-list m-0 grid list-none gap-2 p-0"
+                role="alert"
+            >
                 {errors.map((error) => (
                     <li>{error}</li>
                 ))}

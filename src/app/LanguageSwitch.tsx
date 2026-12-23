@@ -1,8 +1,7 @@
-import "./LanguageSwitch.css";
 import { t } from "#app/i18n/index.ts";
 import { LANGUAGE, setLanguage, type Language } from "#app/i18n/language.ts";
 import { Button } from "#app/shared/Button.tsx";
-import { cx } from "#app/shared/cx.ts";
+import { cn } from "#app/shared/cn.ts";
 
 function LanguageButton({
     language,
@@ -17,6 +16,10 @@ function LanguageButton({
 }) {
     return (
         <Button
+            class={cn(
+                "flex-1 aria-pressed:border-primary aria-pressed:bg-primary aria-pressed:text-surface",
+                compact && "h-11 min-w-11 p-2",
+            )}
             aria-label={label}
             aria-pressed={LANGUAGE.value === language}
             data-tooltip={compact ? label : undefined}
@@ -40,7 +43,10 @@ export function LanguageSwitch({
 }) {
     return (
         <div
-            class={cx("LanguageSwitch language-buttons", compact && "compact")}
+            class={cn(
+                "LanguageSwitch language-buttons flex gap-2",
+                compact && "compact gap-1",
+            )}
             role="group"
             aria-label={t("language.label")}
         >

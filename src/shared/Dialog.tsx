@@ -1,5 +1,4 @@
-import { cx } from "#app/shared/cx.ts";
-import "./Dialog.css";
+import { cn } from "#app/shared/cn.ts";
 import { Button } from "#app/shared/Button.tsx";
 import { t } from "#app/i18n/index.ts";
 import { Icon } from "#app/shared/icons.tsx";
@@ -8,7 +7,7 @@ import type { RefObject, ComponentChildren } from "preact";
 
 /**
  * Native modal dialog with shared backdrop dismissal and page scroll locking.
- * Scroll locking follows :modal in styles.css, including Escape and unmounts.
+ * Scroll locking follows :modal in base.css, including Escape and unmounts.
  */
 export function Dialog(props: {
     dialogRef: RefObject<HTMLDialogElement>;
@@ -65,12 +64,12 @@ export function Dialog(props: {
         <dialog
             ref={ref}
             id={props.id}
-            class={cx("Dialog", props.class)}
+            class={cn("Dialog pr-14", props.class)}
             aria-labelledby={props.labelledBy}
         >
-            <div class="dialog-controls">
+            <div class="dialog-controls sticky -top-4 z-1 -mt-4 mb-4 h-0">
                 <Button
-                    class="dialog-close"
+                    class="dialog-close absolute top-0 -right-12 inline-flex size-10 items-center justify-center rounded-full border-0 bg-surface p-2 text-text hover:bg-surface-hover hover:text-primary-hover"
                     type="button"
                     aria-label={t("common.close")}
                     data-tooltip={t("common.close")}

@@ -1,5 +1,4 @@
-import { cx } from "#app/shared/cx.ts";
-import "./SideMenu.css";
+import { cn } from "#app/shared/cn.ts";
 import { LanguageSwitch } from "#app/app/LanguageSwitch.tsx";
 import { Button } from "#app/shared/Button.tsx";
 import { ManualMode } from "#app/manual/ManualMode.tsx";
@@ -21,6 +20,15 @@ import {
 import { clearResponseCache } from "#app/shared/responseCache.ts";
 import type { ManualModeHandle } from "#app/manual/ManualMode.tsx";
 import type { RefObject } from "preact";
+
+const SECTION =
+    "menu-section mt-5 border-t border-border pt-5 first:mt-0 first:border-t-0 first:pt-0";
+
+const DZ_LINK =
+    "block rounded-sm bg-surface-soft px-3 py-2.5 text-sm font-semibold wrap-anywhere no-underline hover:bg-surface-hover";
+
+const FOOTER_BUTTON =
+    "size-full min-h-11 bg-surface-soft p-2.5 hover:bg-surface-hover";
 
 const OTHER_DZs = [...completeDropzones, ...partialDropzones].sort((a, b) =>
     a.name.localeCompare(b.name),
@@ -69,11 +77,12 @@ function SavedDropzones() {
                     "?" + new URLSearchParams(removeNullish(dz)).toString();
 
                 return (
-                    <div class="saved-dz mb-1.5">
-                        <a class="text-rem-0-85 font-semibold" href={qs}>
+                    <div class="saved-dz mb-1.5 flex items-center gap-1.5">
+                        <a class={cn(DZ_LINK, "flex-1")} href={qs}>
                             {name}
                         </a>
                         <Button
+                            class="grid place-items-center border-transparent bg-transparent p-2"
                             type="button"
                             aria-label={t("menu.removeSaved", name)}
                             onClick={() => removeAfterConfirm(name)}
@@ -89,16 +98,18 @@ function SavedDropzones() {
 
 function DropzoneSection() {
     return (
-        <section class="menu-section" aria-labelledby="menu-dropzones">
-            <h2 class="text-rem-1" id="menu-dropzones">
+        <section class={SECTION} aria-labelledby="menu-dropzones">
+            <h2 class="mb-3 text-base" id="menu-dropzones">
                 {t("menu.dropzones")}
             </h2>
             {SAVED_DZs.value.length > 0 ? (
-                <span class="saved-label text-rem-0-8">{t("menu.saved")}</span>
+                <span class="saved-label mb-1.5 block text-xs text-muted">
+                    {t("menu.saved")}
+                </span>
             ) : null}
             <SavedDropzones />
             <Button
-                class="save-dz text-rem-0-85 mt-1.5"
+                class="save-dz mt-1.5 w-full bg-transparent text-sm"
                 type="button"
                 onClick={() =>
                     saveCurrentDz(prompt(t("menu.namePrompt"), NAME.value))
@@ -106,12 +117,12 @@ function DropzoneSection() {
             >
                 {t("menu.saveCurrent")}
             </Button>
-            <div class="dzs dz-grid mt-4" onClick={savePreviousDz}>
+            <div
+                class="dzs dz-grid mt-4 grid grid-cols-2 gap-1.5"
+                onClick={savePreviousDz}
+            >
                 {OTHER_DZs.map((dz) => (
-                    <a
-                        class="text-rem-0-85 font-semibold"
-                        href={dropzoneHref(dz)}
-                    >
+                    <a class={DZ_LINK} href={dropzoneHref(dz)}>
                         {dz.name}
                     </a>
                 ))}
@@ -122,8 +133,8 @@ function DropzoneSection() {
 
 function LanguageSection() {
     return (
-        <section class="menu-section" aria-labelledby="menu-language">
-            <h2 class="text-rem-1" id="menu-language">
+        <section class={SECTION} aria-labelledby="menu-language">
+            <h2 class="mb-3 text-base" id="menu-language">
                 {t("language.label")}
             </h2>
             <LanguageSwitch onSelect={closeMenu} />
@@ -147,21 +158,26 @@ export function SideMenu({
             id="side-menu"
             aria-label={t("menu.label")}
             inert={!MENU_OPEN.value}
-            class={cx(
-                "SideMenu",
-                MENU_OPEN.value ? "side-menu open" : "side-menu",
+            class={cn(
+                "SideMenu side-menu fixed inset-y-0 right-0 z-200 flex w-[min(360px,calc(100vw-48px))] flex-col overflow-hidden overscroll-contain border-l border-border bg-surface shadow-floating",
+                "transition-[translate,visibility] duration-250 ease-[ease] will-change-[translate] motion-reduce:transition-none",
+                MENU_OPEN.value
+                    ? "visible open translate-x-0"
+                    : "invisible translate-x-full",
             )}
             onClick={closeMenuOnLinkClick}
         >
-            <header class="menu-header p-6">
+            <header class="menu-header sticky top-0 z-1 flex shrink-0 items-center justify-between gap-4 border-b border-border bg-surface p-6">
                 <div>
-                    <span class="menu-brand text-rem-0-75 font-bold">
+                    <span class="menu-brand text-xs font-bold tracking-[0.12em] text-primary uppercase">
                         Hyppykeli
                     </span>
-                    <h1 class="text-rem-1-4">{NAME.value}</h1>
+                    <h1 class="mx-0 mt-1 mb-0 text-2xl wrap-anywhere">
+                        {NAME.value}
+                    </h1>
                 </div>
                 <Button
-                    class="menu-close p-0"
+                    class="menu-close grid size-10 shrink-0 place-items-center rounded-full bg-surface-soft p-0"
                     type="button"
                     aria-label={t("menu.close")}
                     onClick={closeMenu}
@@ -169,22 +185,32 @@ export function SideMenu({
                     <Icon name="close" size={20} />
                 </Button>
             </header>
-            <div class="menu-content">
+            <div class="menu-content min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
                 <DropzoneSection />
                 <LanguageSection />
-                <footer class="menu-section menu-footer text-rem-0-8">
-                    <Button type="button" onClick={resetCurrentDz}>
+                <footer
+                    class={cn(
+                        SECTION,
+                        "menu-footer grid grid-cols-2 gap-2.5 text-xs",
+                    )}
+                >
+                    <Button
+                        class={FOOTER_BUTTON}
+                        type="button"
+                        onClick={resetCurrentDz}
+                    >
                         {t("menu.reset")}
                     </Button>
                     <ManualMode
                         editorRef={manualEditorRef}
+                        buttonClass={FOOTER_BUTTON}
                         onOpen={closeMenu}
                     />
                 </footer>
             </div>
-            <div class="menu-bottom">
+            <div class="menu-bottom shrink-0 px-6 pt-5 pb-[calc(--spacing(5)+env(safe-area-inset-bottom))]">
                 <a
-                    class="menu-home text-rem-0-8 font-semibold px-3.5"
+                    class="menu-home grid min-h-14 w-[calc((100%-(--spacing(2.5)))/2)] place-items-center rounded-sm border border-border bg-surface-soft px-3.5 text-xs font-semibold text-primary no-underline transition-[background-color] duration-150 hover:bg-surface-hover"
                     href="/?no_redirect=1"
                 >
                     {t("menu.home")}
@@ -197,7 +223,7 @@ export function SideMenu({
 export function FloatingMenuButton() {
     return (
         <Button
-            class="FloatingMenuButton menu-burger"
+            class="FloatingMenuButton menu-burger fixed right-[calc(20px+env(safe-area-inset-right))] bottom-[calc(20px+env(safe-area-inset-bottom))] z-201 grid size-14 place-items-center rounded-full border-0 bg-primary p-0 text-surface shadow-menu hover:bg-primary-hover"
             type="button"
             aria-label={t("menu.label")}
             aria-expanded={MENU_OPEN.value}

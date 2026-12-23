@@ -1,4 +1,3 @@
-import "./SpeedPresets.css";
 import { Button } from "#app/shared/Button.tsx";
 
 interface SpeedPresetsProps {
@@ -13,15 +12,15 @@ const presets = [
 
 export function SpeedPresets({ onSelect }: SpeedPresetsProps) {
     return (
-        <div class="SpeedPresets presets m-0">
+        <div class="SpeedPresets presets col-span-full m-0 grid grid-cols-3 gap-1">
             {presets.map((preset) => (
                 <Button
-                    class="text-rem-0-7 p-1"
+                    class="min-h-10 min-w-0 p-1 text-xs text-text"
                     type="button"
                     onClick={() => onSelect(preset.value)}
                 >
                     {preset.label}
-                    <span class="preset-speed text-rem-0-6 font-normal">
+                    <span class="preset-speed block text-2xs font-normal whitespace-nowrap">
                         {preset.value} km/h
                     </span>
                 </Button>

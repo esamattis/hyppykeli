@@ -2,6 +2,7 @@ import { MapHelp } from "#app/map/MapHelp.tsx";
 import { t } from "#app/i18n/index.ts";
 import { CheckboxField } from "#app/shared/FormFields.tsx";
 import { Help } from "#app/shared/Help.tsx";
+import { CardHeading } from "#app/shared/CardHeading.tsx";
 import { DataSource } from "#app/weather/DataSource.tsx";
 
 export function MapHeading({
@@ -17,28 +18,31 @@ export function MapHeading({
     jumpRunError: string;
 }) {
     return (
-        <div class="card-heading">
-            <h2>
+        <CardHeading class="flex-wrap items-center">
+            <h2 class="m-0">
                 {t("map.title")}
                 <Help id="map-wind-help" wide={true}>
                     <MapHelp />
                 </Help>
             </h2>
             <CheckboxField
-                class="automatic-jump-run text-rem-0-8"
+                class="automatic-jump-run text-xs"
                 label={t("map.automaticUpdate")}
                 checked={automaticJumpRun}
                 onCheckedChange={onAutomaticJumpRunChange}
             />
-            <DataSource sources={["Open-Meteo", weatherSource]} />
+            <DataSource
+                class="text-right"
+                sources={["Open-Meteo", weatherSource]}
+            />
             {jumpRunError ? (
                 <p
-                    class="jump-run-header-error text-rem-0-75 m-0"
+                    class="jump-run-header-error m-0 basis-full text-xs text-danger"
                     role="status"
                 >
                     {jumpRunError}
                 </p>
             ) : null}
-        </div>
+        </CardHeading>
     );
 }

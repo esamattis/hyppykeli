@@ -1,4 +1,4 @@
-import "./WindSummary.css";
+import { cn } from "#app/shared/cn.ts";
 import { Icon } from "#app/shared/icons.tsx";
 import { t } from "#app/i18n/index.ts";
 import { WindDirection } from "#app/weather/WeatherTables.tsx";
@@ -10,6 +10,14 @@ import {
 import { LATEST_OBSERVATION, OBSERVATIONS } from "#app/weather/state.ts";
 import type { WindRange } from "#app/weather/calculations.ts";
 import type { WeatherData } from "#app/weather/types.ts";
+
+const CELL =
+    "latest-wind-cell not-first:border-l not-first:border-border not-first:pl-3";
+
+const LABEL = "mb-1 text-sm text-muted";
+
+const VALUE =
+    "latest-value latest-wind m-0 flex items-baseline gap-1 font-heading text-reading whitespace-nowrap tabular-nums";
 
 type WindMetric = "gust" | "speed" | "direction";
 
@@ -42,11 +50,15 @@ function variationWarning(metric: "gust" | "direction", range: WindRange) {
 
     return (
         <span
-            class="wind-variation-warning text-rem-1-5"
+            class="wind-variation-warning inline-flex shrink-0 self-center text-2xl text-danger [--warning-icon-mark-color:var(--color-on-danger)]"
             data-tooltip={label}
             tabindex={0}
         >
-            <Icon name="warning" label={label} />
+            <Icon
+                class="origin-center motion-safe:animate-warning-pulse"
+                name="warning"
+                label={label}
+            />
         </span>
     );
 }
@@ -71,12 +83,12 @@ function HourlyRange({
     );
 
     return (
-        <dd class="hourly-variation-row text-rem-1-25 font-heading">
+        <dd class="hourly-variation-row m-0 flex min-h-6 items-center gap-1 text-xl font-heading tabular-nums">
             <span
-                class={
-                    "hourly-range text-rem-0-8" +
-                    (warning ? " has-warning font-bold" : " font-normal")
-                }
+                class={cn(
+                    "hourly-range w-fit text-xs text-muted",
+                    warning ? "has-warning font-bold" : "font-normal",
+                )}
                 data-tooltip={help}
                 tabindex={0}
             >
@@ -93,7 +105,7 @@ export function WindSummary() {
 
     if (obs && !hasValidAverageWindData(obs)) {
         return (
-            <div class="WindSummary wind-summary">
+            <div class="WindSummary wind-summary min-h-20">
                 <p>{t("common.noData")}</p>
             </div>
         );
@@ -106,29 +118,29 @@ export function WindSummary() {
     const directionRange = getHourlyWindRange(observations, "direction", now);
 
     return (
-        <div class="WindSummary wind-summary">
-            <dl class="summary-metrics wind-metrics">
-                <div class="latest-wind-cell">
-                    <dt class="text-rem-0-85">{t("weather.gust")}</dt>
-                    <dd class="gust-value-row text-rem-1-25 font-heading">
+        <div class="WindSummary wind-summary min-h-20">
+            <dl class="summary-metrics wind-metrics m-0 grid grid-cols-3 gap-3">
+                <div class={CELL}>
+                    <dt class={LABEL}>{t("weather.gust")}</dt>
+                    <dd class="gust-value-row m-0 flex items-baseline gap-1 text-xl font-heading tabular-nums">
                         <GustReading />
                     </dd>
                     <HourlyRange metric="gust" range={gustRange} />
                 </div>
-                <div class="latest-wind-cell">
-                    <dt class="text-rem-0-85">{t("weather.wind")}</dt>
-                    <dd class="latest-value text-reading font-heading latest-wind">
+                <div class={CELL}>
+                    <dt class={LABEL}>{t("weather.wind")}</dt>
+                    <dd class={VALUE}>
                         {obs?.speed?.toFixed(0) ?? "?"}
-                        <span class="unit text-em-0-65 font-normal">m/s</span>
+                        <span class="unit text-[0.65em] font-normal">m/s</span>
                     </dd>
                     <HourlyRange metric="speed" range={speedRange} />
                 </div>
-                <div class="latest-wind-cell">
-                    <dt class="text-rem-0-85">{t("weather.direction")}</dt>
-                    <dd class="latest-value text-reading font-heading latest-wind">
+                <div class={CELL}>
+                    <dt class={LABEL}>{t("weather.direction")}</dt>
+                    <dd class={VALUE}>
                         <WindDirection
                             direction={obs?.direction}
-                            value={true}
+                            fitValue={true}
                         />
                     </dd>
                     <HourlyRange metric="direction" range={directionRange} />

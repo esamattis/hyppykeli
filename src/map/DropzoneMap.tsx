@@ -1,5 +1,5 @@
 import "./leaflet.css";
-import "./DropzoneMap.css";
+import "./DropzoneMapLayers.css";
 import { DirectionOverlay } from "#app/map/DirectionOverlay.tsx";
 import {
     getAimableDirection,
@@ -26,7 +26,7 @@ import { useShareMap } from "#app/map/useShareMap.ts";
 import { useStationMarker } from "#app/map/useStationMarker.tsx";
 import { getWindLevelOptions } from "#app/map/windLevelOptions.tsx";
 import { t } from "#app/i18n/index.ts";
-import { cx } from "#app/shared/cx.ts";
+import { cn } from "#app/shared/cn.ts";
 import {
     ERRORS,
     FORECAST_COORDINATES,
@@ -35,7 +35,42 @@ import {
     STATION_NAME,
     weatherSourceLabel,
 } from "#app/weather/state.ts";
+import { PANEL } from "#app/shared/panel.ts";
+import { WIDE_MAP_CONTROLS } from "#app/map/controlStyles.ts";
 import { useRef } from "preact/hooks";
+
+/** Fills the card, or the whole window. Queried by the controls inside. */
+function frameClass(fullWindow: boolean) {
+    return cn(
+        "map-frame @container/dropzone-map isolate overflow-hidden",
+        fullWindow
+            ? "full-window fixed inset-0 z-2000 flex w-full flex-col bg-surface"
+            : "relative mx-[calc(-1*var(--panel-padding))] mb-[calc(-1*var(--panel-padding))] w-[calc(100%+2*var(--panel-padding))] rounded-b-panel",
+    );
+}
+
+/** Brighter colors for everything drawn over dark satellite images. */
+const SATELLITE_COLORS = [
+    "[--color-map-direction:var(--color-map-satellite-direction)]",
+    "[--color-map-first-jumper:var(--color-map-satellite-first-jumper)]",
+    "[--color-map-last-jumper:var(--color-map-satellite-last-jumper)]",
+    "[--color-map-drift:var(--color-map-satellite-drift)]",
+    "[--color-map-canopy-reach:var(--color-map-satellite-first-jumper)]",
+    "[--color-map-wingsuit-reach:var(--color-map-satellite-drift)]",
+];
+
+const DIRECTION_SETTING =
+    "direction-setting [--map-direction-color:var(--color-map-direction)]";
+
+/**
+ * Leaflet adds its own classes to this element, so this must stay constant:
+ * a change would make Preact overwrite them.
+ */
+const LEAFLET_CONTAINER = cn(
+    "DropzoneMapLayers dz-map relative min-h-[440px] bg-surface-hover",
+    "in-[.full-window]:min-h-0 in-[.full-window]:flex-1",
+    "aiming:cursor-crosshair aiming:after:pointer-events-none aiming:after:absolute aiming:after:inset-0 aiming:after:z-350 aiming:after:bg-surface aiming:after:opacity-55",
+);
 
 export function DropzoneMap() {
     const containerRef = useRef<HTMLDivElement>(null);
@@ -147,7 +182,7 @@ export function DropzoneMap() {
 
     return (
         <section
-            class="DropzoneMap p-panel"
+            class={cn("DropzoneMap relative [grid-area:dropzone-map]", PANEL)}
             id="dropzone-map"
             aria-label={t("map.region")}
         >
@@ -159,12 +194,12 @@ export function DropzoneMap() {
                 }
                 jumpRunError={jumpRunError}
             />
-            <div class="map-layout">
+            <div class="map-layout grid grid-cols-1 gap-4">
                 <div
-                    class={cx(
-                        "map-frame",
-                        fullWindow && "full-window",
-                        placingDirection && "direction-setting",
+                    class={cn(
+                        frameClass(fullWindow),
+                        satellite && SATELLITE_COLORS,
+                        placingDirection && DIRECTION_SETTING,
                         draggingMap && "map-dragging",
                         touchZoomingMap && "map-zooming",
                     )}
@@ -193,10 +228,15 @@ export function DropzoneMap() {
                         }
                     />
                     <div
-                        class={cx(
-                            "map-viewport",
-                            mapVisible && "map-visible",
-                            placingDirection && "direction-setting",
+                        class={cn(
+                            "map-viewport relative isolate overflow-hidden",
+                            WIDE_MAP_CONTROLS,
+                            fullWindow &&
+                                "flex min-h-0 flex-1 [container:fullscreen-map/size]",
+                            mapVisible
+                                ? "map-visible"
+                                : "[--animation-play-state:paused]",
+                            placingDirection && DIRECTION_SETTING,
                         )}
                     >
                         {!fullWindow ? (
@@ -213,7 +253,7 @@ export function DropzoneMap() {
                             <DirectionOverlay dragging={draggingDirection} />
                         ) : null}
                         <div
-                            class="DropzoneMapLayers dz-map DropzoneMap-end"
+                            class={LEAFLET_CONTAINER}
                             ref={containerRef}
                             style={{
                                 touchAction:

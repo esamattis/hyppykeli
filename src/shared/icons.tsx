@@ -1,6 +1,5 @@
-import { cx } from "#app/shared/cx.ts";
+import { cn } from "#app/shared/cn.ts";
 import { toRadians } from "#app/shared/angles.ts";
-import "./icons.css";
 
 export interface IconProps {
     name:
@@ -387,7 +386,7 @@ export function Icon({
 }: IconProps) {
     return (
         <svg
-            class={cx("Icon", className)}
+            class={cn("Icon inline-block shrink-0 align-middle", className)}
             width={size}
             height={size}
             viewBox="0 0 24 24"
@@ -448,7 +447,13 @@ export function CloudCoverIcon({
     return <Icon name={names[step] ?? "cloudOvercast"} size={size} />;
 }
 
-export function PieChart({ percentage }: { percentage: number }) {
+export function PieChart({
+    percentage,
+    class: className,
+}: {
+    percentage: number;
+    class?: string;
+}) {
     const adjustedPercentage = Math.min(100, Math.max(0, percentage));
     const angle = (adjustedPercentage / 100) * 360;
     const largeArcFlag = angle > 180 ? 1 : 0;
@@ -458,7 +463,12 @@ export function PieChart({ percentage }: { percentage: number }) {
     const endY = 50 + 50 * Math.sin(endAngle);
 
     return (
-        <svg class="pie" width="20" height="20" viewBox="0 0 100 100">
+        <svg
+            class={cn("pie", className)}
+            width="20"
+            height="20"
+            viewBox="0 0 100 100"
+        >
             <circle
                 cx="50"
                 cy="50"

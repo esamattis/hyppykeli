@@ -12,7 +12,7 @@ function UnknownWindBarb() {
                 y="40"
                 text-anchor="middle"
                 fill="currentColor"
-                class="text-px-28"
+                class="text-[28px]"
             >
                 ?
             </text>

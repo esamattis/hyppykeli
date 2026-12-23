@@ -4,6 +4,7 @@ import { FreefallHelp } from "#app/map/FreefallHelp.tsx";
 import { useId } from "preact/hooks";
 import type { ComponentChildren, ComponentProps, RefObject } from "preact";
 import type { JumpRunJumper } from "#app/map/types.ts";
+import { CELL } from "#app/shared/tableStyles.ts";
 
 interface FreefallFieldsProps {
     children?: ComponentChildren;
@@ -93,8 +94,8 @@ export function FreefallFields({
     if (tableCells) {
         return (
             <>
-                <td>{speed}</td>
-                <td>{opening}</td>
+                <td class={CELL}>{speed}</td>
+                <td class={CELL}>{opening}</td>
             </>
         );
     }

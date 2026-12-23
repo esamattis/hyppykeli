@@ -1,4 +1,3 @@
-import "./MapWindOverlay.css";
 import { startWindAnimation } from "#app/map/windAnimation.ts";
 import { getMapWindMotion } from "#app/map/windMotion.ts";
 import { useEffect, useRef } from "preact/hooks";
@@ -40,8 +39,11 @@ export function MapWindOverlay({
     }, [wind.speed, wind.direction]);
 
     return (
-        <div class="MapWindOverlay map-wind-overlay" aria-hidden="true">
-            <canvas ref={canvasRef} />
+        <div
+            class="MapWindOverlay map-wind-overlay pointer-events-none absolute inset-0 z-450 overflow-hidden map-moving:invisible"
+            aria-hidden="true"
+        >
+            <canvas class="block size-full" ref={canvasRef} />
         </div>
     );
 }

@@ -1,4 +1,4 @@
-import "./ReachAreas.css";
+import { cn } from "#app/shared/cn.ts";
 import { getWingsuitCanopyReach } from "#app/map/wingsuit.ts";
 import { getCanopyReach } from "#app/map/canopy.ts";
 import { driftCoordinates } from "#app/map/freefall.ts";
@@ -36,12 +36,16 @@ interface ReachLayers {
 
 const REACH_KINDS = {
     canopy: {
+        summaryClass:
+            "canopy-reach-summary [--reach-color:var(--color-map-canopy-reach)]",
         color: "mapCanopyReach",
         help: "map.canopyReachHelp",
         label: "map.canopyReachLabel",
         unavailable: "map.canopyReachUnavailable",
     },
     wingsuit: {
+        summaryClass:
+            "wingsuit-reach-summary [--reach-color:var(--color-map-wingsuit-reach)]",
         color: "mapWingsuitReach",
         help: "map.wingsuitReachHelp",
         label: "map.wingsuitReachLabel",
@@ -117,13 +121,24 @@ function ReachSummary({
 
     return (
         <span
-            class={`ReachAreas ${kind}-reach-summary`}
+            class={cn(
+                "ReachAreas inline-flex shrink-0 items-center gap-1 whitespace-nowrap",
+                "before:size-[0.75em] before:shrink-0 before:rounded-full before:border before:border-dashed before:border-(--reach-color) before:bg-[color-mix(in_srgb,var(--reach-color)_15%,transparent)]",
+                text.summaryClass,
+            )}
             tabindex={0}
             data-tooltip={t(text.help)}
         >
-            <span class="summary-label">{label}</span>
+            <span class="summary-label @max-[700px]/dropzone-map:sr-only">
+                {label}
+            </span>
             <span
-                class={`value-number${available ? "" : " unavailable-value"}`}
+                class={cn(
+                    "value-number text-text tabular-nums",
+                    // The label already says it, when there is room for it.
+                    !available &&
+                        "unavailable-value hidden @max-[700px]/dropzone-map:inline",
+                )}
             >
                 {value}
             </span>

@@ -1,4 +1,3 @@
-import "./CreateDropzoneForm.css";
 import { Button } from "#app/shared/Button.tsx";
 import { JumpRunSection } from "#app/landing/JumpRunSection.tsx";
 import { LocationSection } from "#app/landing/LocationSection.tsx";
@@ -90,7 +89,7 @@ export function CreateDropzoneForm({
                 onSubmit={submitForm}
             >
                 <p class="mt-0">{t("landing.onlyNameRequired")}</p>
-                <fieldset class="p-0 my-4 mx-0">
+                <fieldset class="mx-0 my-4 min-w-0 border-0 p-0">
                     <LocationSection form={trackedForm} />
                     <WeatherSection
                         form={trackedForm}

@@ -1,8 +1,0 @@
-@layer components {
-    @scope (.DataSource) {
-        :scope {
-            display: block;
-            color: var(--color-muted);
-        }
-    }
-}

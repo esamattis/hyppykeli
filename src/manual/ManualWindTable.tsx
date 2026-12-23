@@ -1,5 +1,11 @@
-import "./ManualWindTable.css";
 import { Button } from "#app/shared/Button.tsx";
+import { cn } from "#app/shared/cn.ts";
+import {
+    CELL,
+    COLUMN_HEADING,
+    ROW_HEADING,
+    TABLE,
+} from "#app/shared/tableStyles.ts";
 import { ClearableInput } from "#app/shared/FormFields.tsx";
 import {
     QUERY_PARAMS,
@@ -90,6 +96,7 @@ function UpperWindInput({
     return (
         <ClearableInput
             name={name}
+            compact={true}
             id={idPrefix ? `${idPrefix}-${name}` : undefined}
             type="number"
             label={label}
@@ -196,17 +203,15 @@ export function ManualWindTable({
 
     return (
         <section
-            class="ManualWindTable manual-wind-editor mt-4"
+            class="ManualWindTable manual-wind-editor mt-4 min-w-0"
             ref={sectionRef}
         >
-            <h3 class="text-rem-0-8 m-0">{t("manual.upperTitle")}</h3>
-            <table
-                class={`manual-observation-table text-rem-0-8 manual-wind-table ${tableClassName}`}
-            >
+            <h3 class="text-xs m-0">{t("manual.upperTitle")}</h3>
+            <table class={cn(TABLE, "manual-wind-table", tableClassName)}>
                 <thead>
                     <tr>
                         {headings.map((heading) => (
-                            <th class="text-rem-0-7 font-semibold" scope="col">
+                            <th class={COLUMN_HEADING} scope="col">
                                 {heading}
                             </th>
                         ))}
@@ -215,9 +220,11 @@ export function ManualWindTable({
                 <tbody>
                     {upperWinds.map((wind, index) => (
                         <tr>
-                            <th scope="row">{wind.pressure}</th>
+                            <th class={ROW_HEADING} scope="row">
+                                {wind.pressure}
+                            </th>
                             {WIND_KEYS.map((key) => (
-                                <td>
+                                <td class={CELL}>
                                     <UpperWindInput
                                         wind={wind}
                                         index={index}
@@ -238,7 +245,7 @@ export function ManualWindTable({
                 </Button>
             </div>
             {error && (
-                <p class="developer-error" role="alert">
+                <p class="developer-error text-danger" role="alert">
                     {error}
                 </p>
             )}

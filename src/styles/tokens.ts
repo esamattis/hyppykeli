@@ -29,6 +29,6 @@ export function getTheme(element: Element = document.documentElement) {
         muted: styles.getPropertyValue("--color-muted").trim(),
         surface: styles.getPropertyValue("--color-surface").trim(),
         font: styles.getPropertyValue("--font-sans").trim(),
-        fontSize: parseFloat(styles.getPropertyValue("--text-px-12")),
+        fontSize: 12,
     };
 }

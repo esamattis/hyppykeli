@@ -1,3 +1,6 @@
+import { cn } from "#app/shared/cn.ts";
+import { CardHeading } from "#app/shared/CardHeading.tsx";
+import { PANEL } from "#app/shared/panel.ts";
 import { Button } from "#app/shared/Button.tsx";
 import { ErrorBoundary } from "#app/shared/ErrorBoundary.tsx";
 import { Help } from "#app/shared/Help.tsx";
@@ -10,9 +13,12 @@ export function HighWinds() {
     const [showDetails, setShowDetails] = useState(false);
 
     return (
-        <div id="high-winds-today" class="p-panel">
-            <div class="card-heading">
-                <h2 class="h2-with-icon">
+        <div
+            id="high-winds-today"
+            class={cn("[grid-area:high-winds-today]", PANEL)}
+        >
+            <CardHeading>
+                <h2 class="h2-with-icon m-0 flex items-center">
                     {t("highWinds.title")}
                     <Help>
                         <p>{t("highWinds.helpForecast")}</p>
@@ -20,8 +26,8 @@ export function HighWinds() {
                         <p>{t("highWinds.helpPeriods")}</p>
                     </Help>
                 </h2>
-                <DataSource sources={["Open-Meteo"]} />
-            </div>
+                <DataSource class="text-right" sources={["Open-Meteo"]} />
+            </CardHeading>
             <p>
                 <Button
                     type="button"
@@ -34,7 +40,7 @@ export function HighWinds() {
             </p>
             <div
                 id={showDetails ? "high-winds-details" : undefined}
-                class="high-winds-days"
+                class="high-winds-days min-w-0"
             >
                 <ErrorBoundary>
                     {showDetails ? <OpenMeteoRaw /> : <OpenMeteoTool />}

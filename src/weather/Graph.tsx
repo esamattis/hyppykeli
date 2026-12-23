@@ -1,8 +1,10 @@
-import "./Graph.css";
+import { cn } from "#app/shared/cn.ts";
 import { formatClock, formatDate, humanDayText } from "#app/shared/dates.ts";
 import { RESOLVED_THEME } from "#app/state/theme.ts";
 import { getTheme } from "#app/styles/tokens.ts";
 import { t } from "#app/i18n/index.ts";
+import { PANEL } from "#app/shared/panel.ts";
+import { freshness } from "#app/weather/freshness.ts";
 import { DataSource } from "#app/weather/DataSource.tsx";
 import {
     FORECASTS,
@@ -241,6 +243,9 @@ function updateCharts(
     }
 }
 
+const CHART =
+    "chart relative h-[clamp(350px,70vh,600px)] rounded-sm bg-surface";
+
 function GraphLegend({ forecast }: { forecast: boolean }) {
     const labels = [
         [
@@ -253,13 +258,19 @@ function GraphLegend({ forecast }: { forecast: boolean }) {
     ];
 
     return (
-        <div class="GraphLegend chart-legend mt-2">
+        <div class="GraphLegend chart-legend mt-2 flex flex-wrap justify-center gap-x-3 gap-y-1 text-muted">
             {labels.map(([label, color], index) => (
                 <span
-                    class={`legend-item text-rem-0-75 font-normal ${forecast && index < 2 ? "forecast" : ""}`}
+                    class={cn(
+                        "legend-item flex items-center gap-1.5 text-xs font-normal whitespace-nowrap",
+                        forecast && index < 2 && "forecast",
+                    )}
                 >
                     <span
-                        class="legend-swatch"
+                        class={cn(
+                            "legend-swatch flex-none basis-4 border-0 border-t-3 border-(--legend-color)",
+                            forecast && index < 2 && "border-dashed",
+                        )}
                         style={`--legend-color: ${color}`}
                         aria-hidden="true"
                     />
@@ -315,18 +326,24 @@ export function Graph(props: {
     return (
         <>
             {HAS_WIND_OBSERVATIONS.value ? (
-                <div id="observations-graph" class="Graph p-panel">
-                    <div class="chart-heading mb-3.5">
-                        <h2>
+                <div
+                    id="observations-graph"
+                    class={cn("Graph [grid-area:observations-graph]", PANEL)}
+                >
+                    <div class="chart-heading mb-3.5 flex items-start justify-between gap-3">
+                        <h2 class="m-0">
                             {t("weather.observations")}
-                            <span class="date text-em-0-7 font-normal">
+                            <span class="date ml-[1ch] text-sm font-normal">
                                 {formatDate(new Date())}
                             </span>
                         </h2>
-                        <DataSource sources={[OBSERVATION_SOURCE.value]} />
+                        <DataSource
+                            class="ml-auto"
+                            sources={[OBSERVATION_SOURCE.value]}
+                        />
                         {props.observationsTable}
                     </div>
-                    <div class="chart" onMouseLeave={clearHoveredObservation}>
+                    <div class={CHART} onMouseLeave={clearHoveredObservation}>
                         <canvas ref={obsChartRef} />
                     </div>
                     <GraphLegend forecast={false} />
@@ -334,25 +351,26 @@ export function Graph(props: {
             ) : null}
             <div
                 id="forecasts-graph"
-                class="Graph p-panel"
+                class={cn("Graph [grid-area:forecasts-graph]", PANEL)}
                 style={
                     HAS_WIND_OBSERVATIONS.value ? "" : "grid-column-start: 1"
                 }
             >
-                <div class="chart-heading mb-3.5">
-                    <h2>
+                <div class="chart-heading mb-3.5 flex items-start justify-between gap-3">
+                    <h2 class="m-0">
                         {t("weather.forecasts")}
-                        <span class="date text-em-0-7 font-normal">
+                        <span class="date ml-[1ch] text-sm font-normal">
                             {formatDate(new Date())} {humanDayText(new Date())}
                         </span>
                     </h2>
-                    <DataSource sources={[FORECAST_SOURCE.value]} />
+                    <DataSource
+                        class="ml-auto"
+                        sources={[FORECAST_SOURCE.value]}
+                    />
                     {props.forecastsTable}
                 </div>
                 <div
-                    class={
-                        STALE_FORECASTS.value ? "chart stale" : "chart fresh"
-                    }
+                    class={cn(CHART, freshness(STALE_FORECASTS.value))}
                     onMouseLeave={clearHoveredObservation}
                 >
                     <canvas ref={foreChartRef} />

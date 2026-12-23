@@ -14,7 +14,7 @@ export function LocationSection({ form }: { form: DropzoneForm }) {
                 placeholder="My DZ"
                 required={true}
             />
-            <div class="fields-grid coordinates-grid mt-4">
+            <div class="fields-grid coordinates-grid mt-4 grid grid-cols-1 items-start gap-5 min-[700px]:grid-cols-3">
                 <div>
                     <DropzoneField
                         form={form}

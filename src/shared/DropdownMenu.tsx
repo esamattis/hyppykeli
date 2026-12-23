@@ -1,4 +1,4 @@
-import "./DropdownMenu.css";
+import { cn } from "#app/shared/cn.ts";
 import { Button } from "#app/shared/Button.tsx";
 import { ToolbarButton } from "#app/shared/ToolbarButton.tsx";
 import { Icon } from "#app/shared/icons.tsx";
@@ -8,6 +8,13 @@ import { useEscapeToHide } from "#app/shared/useEscapeToHide.ts";
 import { useId, useRef, useState } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { IconProps } from "#app/shared/icons.tsx";
+
+/** Draws the small open-menu arrow in the corner of the trigger. */
+const TRIGGER =
+    "dropdown-trigger relative after:pointer-events-none after:absolute after:right-[3px] after:bottom-[3px] after:border-x-[3px] after:border-t-4 after:border-x-transparent after:border-t-current aria-expanded:bg-surface-hover aria-pressed:bg-surface-hover";
+
+const LABELED_TRIGGER =
+    "dropdown-trigger-labeled inline-flex min-h-10 items-center justify-start gap-2 border-0 bg-transparent py-1 pr-7 pl-2 text-start text-xs text-text after:top-1/2 after:right-2.5 after:bottom-auto after:-translate-y-1/2";
 
 interface DropdownMenuItem {
     label: string;
@@ -31,6 +38,7 @@ interface DropdownMenuProps {
     pressed?: boolean;
     items?: DropdownMenuItem[];
     menuClass?: string;
+    triggerClass?: string;
     /** Replaces the icon trigger. The accessible name stays `label`. */
     trigger?: ComponentChildren;
     children?: ComponentChildren;
@@ -48,7 +56,10 @@ function DropdownItem({
     return (
         <Button
             type="button"
-            class="dropdown-item text-rem-0-85 font-semibold py-2 px-2.5"
+            class={cn(
+                "dropdown-item flex min-h-10 w-full items-center gap-2.5 border-0 bg-transparent px-2.5 py-2 text-start text-sm leading-[1.3] whitespace-normal text-text",
+                "hover:bg-transparent hover:enabled:bg-surface-hover focus-visible:bg-surface-hover aria-checked:bg-surface-hover aria-checked:text-primary",
+            )}
             role={toggle ? "menuitemcheckbox" : "menuitem"}
             aria-label={item.label}
             aria-checked={toggle ? item.pressed : undefined}
@@ -98,6 +109,7 @@ export function DropdownMenu({
     pressed,
     items = [],
     menuClass,
+    triggerClass,
     trigger,
     children,
 }: DropdownMenuProps) {
@@ -157,7 +169,7 @@ export function DropdownMenu({
 
     return (
         <div
-            class="DropdownMenu dropdown"
+            class="DropdownMenu dropdown relative inline-flex"
             ref={rootRef}
             onKeyDown={onKeyDown}
             onFocusOut={onFocusOut}
@@ -165,7 +177,7 @@ export function DropdownMenu({
             {trigger ? (
                 <Button
                     type="button"
-                    class="dropdown-trigger dropdown-trigger-labeled text-rem-0-8 font-semibold py-1 pl-2 pr-7"
+                    class={cn(TRIGGER, LABELED_TRIGGER, triggerClass)}
                     aria-label={label}
                     aria-haspopup="menu"
                     aria-expanded={open}
@@ -187,12 +199,15 @@ export function DropdownMenu({
                     expanded={open}
                     controls={menuId}
                     popoverTarget={menuId}
-                    class="dropdown-trigger"
+                    class={cn(TRIGGER, triggerClass)}
                 />
             )}
             <div
                 id={menuId}
-                class={`dropdown-menu m-0 p-1${menuClass ? ` ${menuClass}` : ""}`}
+                class={cn(
+                    "dropdown-menu pointer-events-auto fixed inset-auto m-0 max-h-[calc(100vh-16px)] w-max max-w-[min(22rem,calc(100vw-16px))] flex-col gap-0.5 overflow-auto rounded-sm border border-border bg-surface p-1 text-text shadow-floating open:flex",
+                    menuClass,
+                )}
                 popover="auto"
                 role={items.length > 0 && !children ? "menu" : "group"}
                 aria-label={label}

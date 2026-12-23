@@ -1,4 +1,4 @@
-import "./FreefallToolbar.css";
+import { cn } from "#app/shared/cn.ts";
 import { ToolbarButton } from "#app/shared/ToolbarButton.tsx";
 import { t } from "#app/i18n/index.ts";
 import { JumpRunControls } from "#app/map/JumpRunControls.tsx";
@@ -11,6 +11,8 @@ import { useId, useRef } from "preact/hooks";
 import type { ComponentChildren } from "preact";
 import type { JumpRunControlsProps } from "#app/map/JumpRunSettingsButton.tsx";
 import type { ToolbarWindLevel } from "#app/map/ToolbarWindLevels.tsx";
+import { WIDE_MAP_CONTROLS } from "#app/map/controlStyles.ts";
+import { TOOLBAR_CONTROL } from "#app/map/JumpRunControls.tsx";
 
 interface FreefallToolbarProps {
     errors: string[];
@@ -65,11 +67,14 @@ export function FreefallToolbar({
 
     return (
         <div
-            class="FreefallToolbar freefall-toolbar"
+            class={cn(
+                "FreefallToolbar freefall-toolbar border-b border-border bg-surface-soft",
+                WIDE_MAP_CONTROLS,
+            )}
             role="group"
             aria-label={t("toolbar.freefallValues")}
         >
-            <div class="toolbar-controls">
+            <div class="toolbar-controls pointer-events-none absolute inset-x-3 bottom-[calc(28px+env(safe-area-inset-bottom))] z-800 flex flex-wrap items-center justify-start gap-1.5 map-busy:invisible @max-[361px]/dropzone-map:inset-x-2 @max-[361px]/dropzone-map:gap-1">
                 <JumpRunControls
                     {...jumpRun}
                     canPosition={canPosition}
@@ -77,17 +82,17 @@ export function FreefallToolbar({
                     arrowCount={arrowCount}
                     onUndo={onUndo}
                 />
-                <div class="toolbar-map-actions">
+                <div class="toolbar-map-actions flex flex-none items-center gap-1">
                     <ToolbarButton
                         label={t("toolbar.removeJumpRun")}
                         icon="trash"
-                        class="clear-arrows"
+                        class={cn("clear-arrows", TOOLBAR_CONTROL)}
                         disabled={arrowCount === 0}
                         onClick={onClear}
                     />
                 </div>
             </div>
-            <div class="toolbar-summary py-1 px-3">
+            <div class="toolbar-summary flex items-center gap-2 border-t border-border px-3 py-1">
                 <JumpRunSettingsButton {...jumpRun} />
                 <ToolbarSummaryValues
                     jumperCount={jumpRun.jumpers.length}
