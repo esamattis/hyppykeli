@@ -34,7 +34,7 @@ function GroundInput({
     onEdit: EditObservation;
 }) {
     const name = draftFieldName(GROUND_PREFIX, index, field);
-    const label = `${inputLabel(field)}, ${observation.age} min sitten`;
+    const label = `${inputLabel(field)}, ${t("manual.observationAge", observation.age)}`;
     const isDirection = field === "direction";
 
     return (

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { openMeteoCache } from "#app/weather/providers/cachePolicies.ts";
 import { fetchCached } from "#app/shared/fetchCached.ts";
 import { isNullish } from "#app/shared/values.ts";
@@ -37,7 +37,7 @@ const hourlyUnitsSchema = z.looseObject({
     wind_gusts_10m: windSpeedUnit,
 });
 
-const hourlySeries = z.array(z.number().nullable());
+const hourlySeries = z.array(z.nullable(z.number()));
 
 const hourlyFieldsSchema = z.looseObject({
     windspeed_400hPa: hourlySeries,
@@ -75,28 +75,29 @@ const hourlyFieldsSchema = z.looseObject({
     geopotential_height_925hPa: hourlySeries,
     geopotential_height_1000hPa: hourlySeries,
     time: z.array(
-        z.string().refine((time) => Number.isFinite(Date.parse(time))),
+        z.string().check(z.refine((time) => Number.isFinite(Date.parse(time)))),
     ),
 });
 
 /** The hourly series to request and validate. */
-const HOURLY_FIELDS = hourlyFieldsSchema
-    .keyof()
+const HOURLY_FIELDS = z
+    .keyof(hourlyFieldsSchema)
     .options.filter((field) => field !== "time");
 
-const hourlySchema = hourlyFieldsSchema.refine((hourly) =>
-    HOURLY_FIELDS.every((field) => hourly[field].length === hourly.time.length),
+const hourlySchema = hourlyFieldsSchema.check(
+    z.refine((hourly) =>
+        HOURLY_FIELDS.every(
+            (field) => hourly[field].length === hourly.time.length,
+        ),
+    ),
 );
 
 /** Validate the forecast fields used by the map and upper-wind tables. */
 const windForecastSchema = z.looseObject({
-    error: z
-        .unknown()
-        .refine((error) => !error)
-        .optional(),
+    error: z.optional(z.unknown().check(z.refine((error) => !error))),
     utc_offset_seconds: z.number(),
     /** Model terrain height in metres above sea level; not validated. */
-    elevation: z.unknown().optional(),
+    elevation: z.optional(z.unknown()),
     hourly_units: hourlyUnitsSchema,
     hourly: hourlySchema,
 });

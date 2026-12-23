@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import {
     fmiForecastCache,
     fmiObservationCache,
@@ -42,7 +42,9 @@ function isTimeSeriesResponse(text: string) {
     );
 }
 
-const timeSeriesResponseSchema = z.string().refine(isTimeSeriesResponse);
+const timeSeriesResponseSchema = z
+    .string()
+    .check(z.refine(isTimeSeriesResponse));
 
 /**
  * Makes a request to the FMI API with the given options.

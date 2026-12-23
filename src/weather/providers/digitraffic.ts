@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import {
     CACHE_POLICIES,
     ROAD_OBSERVATION_CACHE,
@@ -12,7 +12,7 @@ const sensorValueSchema = z.object({
     id: z.number(),
     name: z.string(),
     measuredTime: z.string(),
-    value: z.number().nullish(),
+    value: z.nullish(z.number()),
 });
 
 type RoadSensorValue = z.infer<typeof sensorValueSchema>;
@@ -20,7 +20,7 @@ type RoadSensorValue = z.infer<typeof sensorValueSchema>;
 const historyValueSchema = z.object({
     id: z.number(),
     measuredTime: z.string(),
-    value: z.number().nullish(),
+    value: z.nullish(z.number()),
 });
 
 // Sensor and history values are checked one by one where they are read, so

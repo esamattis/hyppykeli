@@ -105,6 +105,24 @@ export function getHourlyWindRange(
     return { min: Math.min(...values), max: Math.max(...values) };
 }
 
+/**
+ * A wind speed with its unit, or a dash when the reading is missing. FMI data
+ * marks missing readings with -1.
+ */
+export function formatWindSpeed(
+    speed: number | undefined,
+    fractionDigits?: number,
+) {
+    if (speed === undefined || !isNonNegative(speed)) {
+        return "- m/s";
+    }
+
+    const value =
+        fractionDigits === undefined ? speed : speed.toFixed(fractionDigits);
+
+    return `${value} m/s`;
+}
+
 export function knotsToMs(num: number) {
     return num * 0.514444;
 }

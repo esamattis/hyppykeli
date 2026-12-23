@@ -1,5 +1,5 @@
 import { effect, signal } from "@preact/signals";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 export const supportedLanguages = ["en", "fi"] as const;
 

@@ -13,19 +13,25 @@ export function formatDate(date: Date) {
     return date.toLocaleDateString(getIntlLocale());
 }
 
-export function humanDayText(date: Date) {
-    const day = date.getDate();
-    const today = new Date().getDate();
+/** Whether the date is the given number of calendar days after today. */
+function isDaysFromToday(date: Date, days: number) {
+    // Let Date carry over to the next month or year, and skip clock changes.
+    const day = new Date();
+    day.setDate(day.getDate() + days);
 
-    if (day === today) {
+    return date.toDateString() === day.toDateString();
+}
+
+export function humanDayText(date: Date) {
+    if (isDaysFromToday(date, 0)) {
         return t("common.today").toLocaleLowerCase(getIntlLocale());
     }
 
-    if (day === today + 1) {
+    if (isDaysFromToday(date, 1)) {
         return t("common.tomorrow").toLocaleLowerCase(getIntlLocale());
     }
 
-    if (day === today + 2) {
+    if (isDaysFromToday(date, 2)) {
         return t("common.dayAfterTomorrow");
     }
 

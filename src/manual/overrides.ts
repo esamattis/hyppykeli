@@ -1,6 +1,6 @@
 import { QUERY_PARAMS } from "#app/state/query.ts";
 import { computed } from "@preact/signals";
-import { z } from "zod";
+import { z } from "zod/mini";
 import type {
     OpenMeteoPressureLevel,
     WeatherData,
@@ -31,46 +31,51 @@ export const MANUAL_ACTIVE = computed(() =>
 
 /** A cell is either empty or a finite number within the limits. */
 function optionalCell(min: number = -Infinity, max: number = Infinity) {
-    return z
-        .string()
-        .trim()
-        .refine((text) => {
+    return z.string().check(
+        z.trim(),
+        z.refine((text) => {
             if (!text) {
                 return true;
             }
 
             const value = Number(text);
             return Number.isFinite(value) && value >= min && value <= max;
-        });
+        }),
+    );
 }
 
-const upperWindRow = z
-    .tuple([optionalCell(0), optionalCell(0, 360), optionalCell()])
-    .transform(([speed, direction, height]) => ({ speed, direction, height }));
+const upperWindRow = z.pipe(
+    z.tuple([optionalCell(0), optionalCell(0, 360), optionalCell()]),
+    z.transform(([speed, direction, height]) => ({ speed, direction, height })),
+);
 
-const upperWindRows = z.array(upperWindRow).length(7);
+const upperWindRows = z.array(upperWindRow).check(z.length(7));
 
 /** An empty cell becomes undefined; z.number() rejects NaN and infinities. */
-function numberCell<Output>(schema: z.ZodType<Output, number | undefined>) {
-    return z
-        .string()
-        .transform((text) => (text.trim() ? Number(text) : undefined))
-        .pipe(schema);
+function numberCell<Output>(schema: z.ZodMiniType<Output, number | undefined>) {
+    return z.pipe(
+        z.pipe(
+            z.string(),
+            z.transform((text) => (text.trim() ? Number(text) : undefined)),
+        ),
+        schema,
+    );
 }
 
-const groundRow = z
-    .tuple([
-        numberCell(z.number().min(0).optional()),
-        numberCell(z.number().min(0).optional()),
-        numberCell(z.number().min(-1).max(360).optional()),
-        numberCell(z.number().min(0).max(60)),
-    ])
-    .transform(([gust, speed, direction, age]) => ({
+const groundRow = z.pipe(
+    z.tuple([
+        numberCell(z.optional(z.number().check(z.minimum(0)))),
+        numberCell(z.optional(z.number().check(z.minimum(0)))),
+        numberCell(z.optional(z.number().check(z.minimum(-1), z.maximum(360)))),
+        numberCell(z.number().check(z.minimum(0), z.maximum(60))),
+    ]),
+    z.transform(([gust, speed, direction, age]) => ({
         gust,
         speed,
         direction,
         age,
-    }));
+    })),
+);
 
 const groundRows = z.array(groundRow);
 

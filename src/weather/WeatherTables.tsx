@@ -7,7 +7,7 @@ import { Icon, WindArrow } from "#app/shared/icons.tsx";
 import { isNullish } from "#app/shared/values.ts";
 import { t } from "#app/i18n/index.ts";
 import { PercentagePie } from "#app/weather/CloudIndicators.tsx";
-import { getWarningLevel } from "#app/weather/calculations.ts";
+import { formatWindSpeed, getWarningLevel } from "#app/weather/calculations.ts";
 import { useRef } from "preact/hooks";
 import type { WeatherData } from "#app/weather/types.ts";
 import type { Signal } from "@preact/signals";
@@ -31,9 +31,9 @@ export function ObservationRows(props: { data: WeatherData[] }) {
             <tr>
                 <td title={point.time.toString()}>{formatClock(point.time)}</td>
                 <td class={getWarningLevel(point.gust ?? 0)}>
-                    {point.gust?.toFixed(1) ?? -1} m/s
+                    {formatWindSpeed(point.gust, 1)}
                 </td>
-                <td>{point.speed} m/s</td>
+                <td>{formatWindSpeed(point.speed)}</td>
                 <td>
                     <WindDirection direction={point.direction} />
                 </td>
@@ -67,9 +67,9 @@ export function ForecastRows(props: { data: WeatherData[] }) {
             <tr class="forecast-row">
                 <td title={point.time.toString()}>{formatClock(point.time)}</td>
                 <td class={getWarningLevel(point.gust ?? 0)}>
-                    {point.gust} m/s
+                    {formatWindSpeed(point.gust)}
                 </td>
-                <td>{point.speed} m/s</td>
+                <td>{formatWindSpeed(point.speed)}</td>
                 <td>
                     <WindDirection direction={point.direction} />
                 </td>

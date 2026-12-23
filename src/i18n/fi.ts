@@ -51,13 +51,13 @@ export const finnish = {
     "weather.wind": "Tuuli",
     "weather.direction": "Suunta",
     "weather.windVariationHelp":
-        "Vaihtelu viimeisen tunnin aikana: suurin lukema miinus pienin lukema, pyöristettynä lähimpään m/s.",
+        "Kovimman ja heikoimman tuulen ero viimeisen tunnin aikana.",
     "weather.directionVariationHelp":
-        "Suunnan vaihtelu viimeisen tunnin aikana: kaikki lukemat sisältävän pienimmän kaaren leveys, huomioiden pohjoisen ylitys, pyöristettynä lähimpään asteeseen.",
+        "Kuinka paljon tuulen suunta on vaihdellut viimeisen tunnin aikana.",
     "weather.gustVariationWarning": (change) =>
-        `Puuskien vaihtelu viimeisen tunnin aikana on ${change} m/s (suurin lukema miinus pienin lukema). Varoitusraja: vähintään 8 m/s.`,
+        `Puuskat ovat vaihdelleet ${change} m/s viimeisen tunnin aikana. Varoitus näytetään 8 m/s alkaen.`,
     "weather.directionVariationWarning": (change) =>
-        `Suunnan vaihtelu viimeisen tunnin aikana on ${change}° (kaikki lukemat sisältävä pienin kaari, huomioiden pohjoisen ylitys). Varoitusraja: vähintään 100°.`,
+        `Tuulen suunta on vaihdellut ${change}° viimeisen tunnin aikana. Varoitus näytetään 100° alkaen.`,
     "weather.temperature": "Lämpötila",
     "weather.condensationLevelShort": "TK",
     "weather.condensationLevel": "Tiivistymiskorkeus",
@@ -547,6 +547,7 @@ export const finnish = {
     "manual.resetGroundObservations": "Palauta oikeat havainnot",
     "manual.groundTitle": "Maanpinnan havainnot viimeiseltä tunnilta",
     "manual.minutesAgo": "Min sitten",
+    "manual.observationAge": (minutes) => `${minutes} min sitten`,
     "manual.meanWindUnit": "Keski (m/s)",
     "manual.directionUnit": "Suunta (°)",
     "manual.saved": "Nykyiset arvot tallennettu osoitteeseen.",
@@ -603,6 +604,9 @@ export const finnish = {
     "landing.decimal": "Desimaalimuodossa.",
     "landing.other": "Muut tiedot",
     "landing.name": "Nimi",
+    "landing.nameInput": "nimi",
+    "landing.latitudeInput": "leveysaste",
+    "landing.longitudeInput": "pituusaste",
     "landing.locationGroup": "Hyppypaikan sijainti",
     "landing.weatherGroup": "Säähavainnot",
     "landing.jumpRunGroup": "Hyppylinjan oletukset",

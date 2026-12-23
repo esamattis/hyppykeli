@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { CACHE_POLICIES } from "#app/weather/providers/cachePolicies.ts";
 import { fetchJSON } from "#app/shared/fetchJSON.ts";
 import { parseElements } from "#app/shared/values.ts";

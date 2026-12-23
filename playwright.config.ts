@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 const DEV_URL = "http://127.0.0.1:8491";
 const PRODUCTION_URL = "http://127.0.0.1:8492";
-// Lets the tests run while the normal dev server of this checkout is running.
+// Lets the tests run while another dev server of this checkout is running.
 const SERVER_ENV = { VITE_CACHE_DIR: "node_modules/.vite-playwright" };
 const PRODUCTION_TESTS = "**/production.spec.ts";
 

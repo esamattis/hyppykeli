@@ -1,15 +1,19 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { parseElements } from "#app/shared/values.ts";
 import type { QueryParams } from "#app/state/query.ts";
 
 // A saved dropzone is whatever query string was saved, so every key is kept in
 // its place. Numbers and booleans read the same in a URL as strings; a value
 // that is none of these is left out.
-const paramValueSchema = z
-    .union([z.string(), z.number(), z.boolean()])
-    .transform(String)
-    .optional()
-    .catch(undefined);
+const paramValueSchema = z.catch(
+    z.optional(
+        z.pipe(
+            z.union([z.string(), z.number(), z.boolean()]),
+            z.transform(String),
+        ),
+    ),
+    undefined,
+);
 
 const savedDropzoneSchema = z.record(z.string(), paramValueSchema);
 

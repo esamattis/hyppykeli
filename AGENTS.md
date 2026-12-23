@@ -62,7 +62,9 @@ rules marked with (lint).
   denied (lint). `as const` is allowed. Do not disable these rules, and do not
   use `z.custom<T>()` without a check, which is an assertion in disguise.
 - Parse data from outside the program with a Zod schema: API responses, storage
-  and URL parameters. Infer the type with `z.infer` instead of declaring it
+  and URL parameters. Import `z` from `zod/mini`, never from `zod` (lint), to
+  keep the bundle small. Its API is functional: `z.optional(schema)`,
+  `schema.check(z.minimum(0))`. Infer the type with `z.infer` instead of declaring it
   twice.
 - For values created in our own code, use annotations, type parameters such as
   `useState<T>()`, `satisfies`, type guards or `instanceof`. Zod is not needed.
@@ -102,13 +104,18 @@ The app is served by the user systemd unit `hyppykeli.service`, defined in
 `/home/esamatti/.config/systemd/user/hyppykeli.service`.
 
 - Working directory: `/home/esamatti/code/hyppykeli`
-- Command: `mise exec -- pnpm exec vite --host 0.0.0.0 --port 8488 --strictPort`
+- Commands: `mise exec -- pnpm exec vite build`, then
+  `mise exec -- pnpm exec vite preview --host 0.0.0.0 --port 8488 --strictPort`
 - Local URL: `http://localhost:8488` (listens on all network interfaces)
 - Proxied URL: `https://hyppykeli.lab.esamatti.fi`, allowed by
   `server.allowedHosts` in `vite.config.ts`
 
-It is the Vite dev server for this checkout, so source changes are available
-without a build or service restart. Restart it after installing dependencies.
+It serves the production build in `dist`, not the sources, and builds it on every
+start. Source changes show up only after a restart, or after
+`mise exec -- pnpm run build` and a page reload. The Playwright tests also
+rebuild `dist`. Use the `dev` script on another port for live updates.
 
-Check the service with `systemctl --user status hyppykeli.service`.
-If needed, restart it with `systemctl --user restart hyppykeli.service`.
+Always update the service after finishing changes to the app, so that it serves
+the current version: run `systemctl --user restart hyppykeli.service`, which also
+rebuilds, and check that it started with
+`systemctl --user status hyppykeli.service`.

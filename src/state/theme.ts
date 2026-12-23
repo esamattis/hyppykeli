@@ -1,10 +1,11 @@
 import { signal } from "@preact/signals";
-import { z } from "zod";
+import { z } from "zod/mini";
 
 // Anything else that is stored or set on the page means following the system.
-const themePreferenceSchema = z
-    .enum(["system", "light", "dark"])
-    .catch("system");
+const themePreferenceSchema = z.catch(
+    z.enum(["system", "light", "dark"]),
+    "system",
+);
 
 type ThemePreference = z.infer<typeof themePreferenceSchema>;
 

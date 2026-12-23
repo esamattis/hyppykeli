@@ -40,9 +40,12 @@ async function setUniformFreefallWind(page: Page) {
         // Settle the forecast request for the new coordinates here. Otherwise the
         // next weather poll makes it, and its failure clears the injected winds.
         await updateWeatherData();
-        const hourly: any = {
-            time: [new Date().toISOString().slice(0, 13) + ":00"],
-        };
+        // Cover the next hour too, in case the clock passes the hour mid-test.
+        const time = [0, 1].map((hours) => {
+            const start = new Date(Date.now() + hours * 60 * 60 * 1000);
+            return start.toISOString().slice(0, 13) + ":00";
+        });
+        const hourly: any = { time };
         for (const level of [
             "400",
             "500",
@@ -52,19 +55,18 @@ async function setUniformFreefallWind(page: Page) {
             "925",
             "1000",
         ]) {
-            hourly[`geopotential_height_${level}hPa`] = [
-                {
-                    400: 7000,
-                    500: 5500,
-                    600: 4200,
-                    700: 3000,
-                    850: 1500,
-                    925: 800,
-                    1000: 110,
-                }[level],
-            ];
-            hourly[`windspeed_${level}hPa`] = [10];
-            hourly[`winddirection_${level}hPa`] = [0];
+            const height = {
+                400: 7000,
+                500: 5500,
+                600: 4200,
+                700: 3000,
+                850: 1500,
+                925: 800,
+                1000: 110,
+            }[level];
+            hourly[`geopotential_height_${level}hPa`] = [height, height];
+            hourly[`windspeed_${level}hPa`] = [10, 10];
+            hourly[`winddirection_${level}hPa`] = [0, 0];
         }
         const forecast: any = { utc_offset_seconds: 0, hourly };
         OM_DATA.value = forecast;
@@ -631,25 +633,85 @@ test("ground wind variation warnings use precise thresholds and explain the chan
         if (warning) {
             await expect(gustWarning).toHaveAttribute(
                 "data-tooltip",
-                new RegExp(`${(gust - 2).toFixed(1)} m/s.*vähintään 8 m/s`),
+                new RegExp(`${(gust - 2).toFixed(1)} m/s.*8 m/s alkaen`),
             );
             await expect(directionWarning).toHaveAttribute(
                 "data-tooltip",
-                new RegExp(`${direction.toFixed(1)}°.*vähintään 100°`),
+                new RegExp(`${direction.toFixed(1)}°.*100° alkaen`),
             );
             await gustWarning.focus();
             await expect(page.getByRole("tooltip")).toContainText(
-                "Varoitusraja: vähintään 8 m/s.",
+                "Varoitus näytetään 8 m/s alkaen.",
             );
             await directionWarning.focus();
             await expect(page.getByRole("tooltip")).toContainText(
-                "Varoitusraja: vähintään 100°.",
+                "Varoitus näytetään 100° alkaen.",
             );
         }
         await expect(
             metrics.nth(1).locator(".wind-variation-warning"),
         ).toHaveCount(0);
     }
+});
+
+test("missing wind readings are shown as a dash", async ({ page }) => {
+    // The newest row has no mean wind and the oldest one no gust.
+    await page.goto(
+        "/dz/?name=Test&MANUAL_ground_obs=8,,180,1;8,5,180,10;7,4,180,20;,3,180,30",
+    );
+    await expect(
+        page.locator("#compass .compass-observations-gust"),
+    ).toHaveText("8 m/s");
+    await expect(
+        page.locator("#compass .compass-observations-speed"),
+    ).toHaveText("- m/s");
+
+    const observations = page.locator("#observations-table tbody tr");
+    await expect(observations).toHaveCount(4);
+    await expect(observations.nth(0).locator("td").nth(1)).toHaveText(
+        "8.0 m/s",
+    );
+    await expect(observations.nth(0).locator("td").nth(2)).toHaveText("- m/s");
+    await expect(observations.nth(3).locator("td").nth(1)).toHaveText("- m/s");
+    await expect(observations.nth(3).locator("td").nth(2)).toHaveText("3 m/s");
+
+    await page.evaluate(async () => {
+        const { updateWeatherData } = await import("/src/weather/refresh.ts");
+        await updateWeatherData();
+        const { FORECASTS } = await import("/src/weather/state.ts");
+        const time = new Date(Date.now() + 60 * 60 * 1000);
+        FORECASTS.value = [
+            { source: "forecast", time },
+            // FMI series mark missing values with -1.
+            { source: "forecast", time, gust: -1, speed: -1 },
+            { source: "forecast", time, gust: 9, speed: 0 },
+        ];
+    });
+    const forecasts = page.locator("#forecasts-table .forecast-row");
+    await expect(forecasts).toHaveCount(3);
+    for (const [row, gust, speed] of [
+        [0, "- m/s", "- m/s"],
+        [1, "- m/s", "- m/s"],
+        [2, "9 m/s", "0 m/s"],
+    ] as const) {
+        const cells = forecasts.nth(row).locator("td");
+        await expect(cells.nth(1)).toHaveText(gust);
+        await expect(cells.nth(2)).toHaveText(speed);
+    }
+});
+
+test("ground observation inputs are named in the selected language", async ({
+    page,
+}) => {
+    await page.addInitScript(() => localStorage.setItem("language", "en"));
+    await page.goto("/dz/?name=Test&MANUAL_ground_obs=8,5,180,10");
+    await page
+        .locator(".developer-banner")
+        .getByRole("button", { name: "Edit", exact: true })
+        .click();
+    await expect(
+        page.locator('[name="MANUAL_ground_obs_0_gust"]'),
+    ).toHaveAttribute("aria-label", "Gust, 10 min ago");
 });
 
 test("ground direction variation crosses north without a false warning", async ({
@@ -663,11 +725,11 @@ test("ground direction variation crosses north without a false warning", async (
     await expect(metrics.nth(2).locator(".hourly-range")).toHaveText("Δ 20°");
     await expect(metrics.nth(2).locator(".hourly-range")).toHaveAttribute(
         "data-tooltip",
-        /viimeisen tunnin.*pienimmän kaaren.*pohjoisen ylitys/,
+        "Kuinka paljon tuulen suunta on vaihdellut viimeisen tunnin aikana.",
     );
     await expect(metrics.nth(0).locator(".hourly-range")).toHaveAttribute(
         "data-tooltip",
-        /suurin lukema miinus pienin lukema/,
+        "Kovimman ja heikoimman tuulen ero viimeisen tunnin aikana.",
     );
     await expect(metrics.locator(".wind-variation-warning")).toHaveCount(0);
 });
@@ -4135,6 +4197,38 @@ for (const [description, ground] of [
         await expect.poll(() => errors).toEqual([message, message]);
         await page.getByRole("button", { name: "Poista hyppylinja" }).click();
         await expect(page.locator(".map-errors")).toHaveCount(0);
+    });
+}
+
+for (const jumperCount of [1, 2]) {
+    test(`undoing a jumper clears the placement error of a run of ${jumperCount}`, async ({
+        page,
+    }) => {
+        // The invalid ground wind makes placing by landing point impossible.
+        await page.goto(
+            `${manualPath}&elevation=200&default_jump_group_count=${jumperCount}&MANUAL_ground_obs=10,-1,180,1`,
+        );
+        await setUniformFreefallWind(page);
+        const map = page.locator(".dz-map");
+        await map.scrollIntoViewIfNeeded();
+        await map.click({ position: { x: 120, y: 160 } });
+        await page
+            .getByRole("button", { name: "Hyppylinja", exact: true })
+            .click();
+        await expect(page.locator(".jump-run-jumper")).toHaveCount(jumperCount);
+
+        await map.click({ position: { x: 180, y: 200 } });
+        await page.getByRole("button", { name: "Laskeutuminen" }).click();
+        const error = page.locator(".map-errors .jump-run-unavailable");
+        await expect(error).toBeVisible();
+
+        await page
+            .getByRole("button", { name: "Poista hyppääjä", exact: true })
+            .click();
+        await expect(page.locator(".jump-run-jumper")).toHaveCount(
+            jumperCount - 1,
+        );
+        await expect(error).toHaveCount(0);
     });
 }
 

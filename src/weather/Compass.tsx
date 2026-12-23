@@ -9,6 +9,7 @@ import { normalizeDegrees } from "#app/shared/angles.ts";
 import { t } from "#app/i18n/index.ts";
 import { LANGUAGE } from "#app/i18n/language.ts";
 import {
+    formatWindSpeed,
     hasValidAverageWindData,
     hasValidWindData,
 } from "#app/weather/calculations.ts";
@@ -302,8 +303,8 @@ function CompassReadings({
 }: {
     observation: WeatherData | undefined;
 }) {
-    const gust = observation ? (observation.gust ?? "-") + " m/s" : "";
-    const speed = observation ? observation.speed + " m/s" : "";
+    const gust = observation ? formatWindSpeed(observation.gust) : "";
+    const speed = observation ? formatWindSpeed(observation.speed) : "";
 
     return (
         <>

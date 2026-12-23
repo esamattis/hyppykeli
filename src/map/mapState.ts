@@ -7,7 +7,7 @@ import {
     writeMapQuery,
 } from "#app/map/mapQuery.ts";
 import { useMemo } from "preact/hooks";
-import { z } from "zod";
+import { z } from "zod/mini";
 import type { JumpRunJumper, JumpRunSettings } from "#app/map/types.ts";
 import type { MapStateKey, MapStateValues } from "#app/map/mapQuery.ts";
 
@@ -71,22 +71,22 @@ function isUpdater<T>(
 
 // Zod numbers are finite: NaN and infinities are rejected.
 const jumperSchema = z.object({
-    speedKmh: z.number().positive(),
-    openingHeight: z.number().nonnegative(),
-}) satisfies z.ZodType<JumpRunJumper>;
+    speedKmh: z.number().check(z.positive()),
+    openingHeight: z.number().check(z.nonnegative()),
+}) satisfies z.ZodMiniType<JumpRunJumper>;
 
 // Nearest-level winds support altitudes outside the forecast range.
 // Keep shared settings independent of the current forecast heights.
 const jumpRunSettingsSchema = z.object({
-    direction: z.number().min(0).max(360),
-    speedKmh: z.number().positive(),
-    separationSeconds: z.number().nonnegative(),
-    exitHeight: z.number().positive(),
-    wingsuitGlideRatio: z.number().positive(),
-    wingsuitDescentRateMps: z.number().positive(),
-    canopyGlideRatio: z.number().positive(),
-    canopyDescentRateMps: z.number().positive(),
-}) satisfies z.ZodType<JumpRunSettings>;
+    direction: z.number().check(z.minimum(0), z.maximum(360)),
+    speedKmh: z.number().check(z.positive()),
+    separationSeconds: z.number().check(z.nonnegative()),
+    exitHeight: z.number().check(z.positive()),
+    wingsuitGlideRatio: z.number().check(z.positive()),
+    wingsuitDescentRateMps: z.number().check(z.positive()),
+    canopyGlideRatio: z.number().check(z.positive()),
+    canopyDescentRateMps: z.number().check(z.positive()),
+}) satisfies z.ZodMiniType<JumpRunSettings>;
 
 export const isFiniteNumber = (value: number) =>
     typeof value === "number" && Number.isFinite(value);

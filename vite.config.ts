@@ -9,7 +9,8 @@ export default defineConfig({
     // Tests set their own directory, because Vite allows only one dev server per
     // project and cache directory. Undefined means the default.
     cacheDir: process.env.VITE_CACHE_DIR,
-    // Hostname of the local reverse proxy in front of the dev server.
+    // Hostname of the local reverse proxy in front of the dev and preview servers;
+    // preview uses the same list.
     server: { allowedHosts: ["hyppykeli.lab.esamatti.fi"] },
     plugins: [preact(), inlineHeadInit(), prerenderLanding()],
     build: {

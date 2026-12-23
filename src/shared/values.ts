@@ -1,4 +1,4 @@
-import type { z } from "zod";
+import type { z } from "zod/mini";
 
 export function removeNullish(ob: object | undefined) {
     if (!ob) {
@@ -38,11 +38,11 @@ export function whenAll<T, R>(
  */
 export function parseElements<T>(
     elements: unknown[],
-    schema: z.ZodType<T>,
+    schema: z.ZodMiniType<T>,
     description: string,
 ): T[] {
     const valid: T[] = [];
-    const errors: z.ZodError[] = [];
+    const errors: z.core.$ZodError[] = [];
 
     for (const element of elements) {
         const result = schema.safeParse(element);

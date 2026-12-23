@@ -7,6 +7,17 @@
         "curly": ["error", "all"],
         "no-empty": "error",
         "no-nested-ternary": "error",
+        "no-restricted-imports": [
+            "error",
+            {
+                "paths": [
+                    {
+                        "name": "zod",
+                        "message": "Import from zod/mini to keep the bundle small."
+                    }
+                ]
+            }
+        ],
         "no-shadow": "error",
         "typescript/ban-ts-comment": "error",
         "typescript/consistent-type-assertions": [

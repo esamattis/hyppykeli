@@ -49,13 +49,13 @@ export const english = {
     "weather.wind": "Wind",
     "weather.direction": "Direction",
     "weather.windVariationHelp":
-        "Variation during the last hour: the highest reading minus the lowest reading, rounded to the nearest m/s.",
+        "Difference between the strongest and weakest wind in the last hour.",
     "weather.directionVariationHelp":
-        "Direction variation during the last hour: the width of the smallest arc containing all readings, accounting for crossing north, rounded to the nearest degree.",
+        "How much the wind direction has varied in the last hour.",
     "weather.gustVariationWarning": (change: string) =>
-        `Gust variation during the last hour is ${change} m/s (highest minus lowest reading). Warning threshold: 8 m/s or more.`,
+        `Gusts have varied by ${change} m/s in the last hour. A warning is shown from 8 m/s.`,
     "weather.directionVariationWarning": (change: string) =>
-        `Direction variation during the last hour is ${change}° (smallest arc containing all readings, accounting for crossing north). Warning threshold: 100° or more.`,
+        `The wind direction has varied by ${change}° in the last hour. A warning is shown from 100°.`,
     "weather.temperature": "Temperature",
     "weather.condensationLevelShort": "LCL",
     "weather.condensationLevel": "Lifted condensation level",
@@ -545,6 +545,7 @@ export const english = {
     "manual.resetGroundObservations": "Restore live observations",
     "manual.groundTitle": "Ground observations from the last hour",
     "manual.minutesAgo": "Minutes ago",
+    "manual.observationAge": (minutes: number) => `${minutes} min ago`,
     "manual.meanWindUnit": "Mean (m/s)",
     "manual.directionUnit": "Direction (°)",
     "manual.saved": "Current values saved in the URL.",
@@ -601,6 +602,9 @@ export const english = {
     "landing.decimal": "In decimal format.",
     "landing.other": "Other information",
     "landing.name": "Name",
+    "landing.nameInput": "name",
+    "landing.latitudeInput": "latitude",
+    "landing.longitudeInput": "longitude",
     "landing.locationGroup": "Dropzone location",
     "landing.weatherGroup": "Weather observations",
     "landing.jumpRunGroup": "Jump run defaults",

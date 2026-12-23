@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import type { OpenMeteoWeatherData } from "#app/weather/providers/openMeteo.ts";
 import type { ResponseCacheTiming } from "#app/shared/fetchCached.ts";
 import type {

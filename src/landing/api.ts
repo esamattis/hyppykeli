@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import { LANGUAGE } from "#app/i18n/language.ts";
 import { coordinateDistance } from "#app/shared/coordinates.ts";
 import { fetchCached } from "#app/shared/fetchCached.ts";
@@ -11,21 +11,23 @@ export interface LandingCoordinateSelection {
 }
 
 /** A field that is ignored when missing or of another type. */
-const optionalText = z.string().optional().catch(undefined);
+const optionalText = z.catch(z.optional(z.string()), undefined);
 
 const reverseResultSchema = z.object({
-    address: z
-        .object({
-            hamlet: optionalText,
-            suburb: optionalText,
-            village: optionalText,
-            town: optionalText,
-            city: optionalText,
-            municipality: optionalText,
-            road: optionalText,
-        })
-        .optional()
-        .catch(undefined),
+    address: z.catch(
+        z.optional(
+            z.object({
+                hamlet: optionalText,
+                suburb: optionalText,
+                village: optionalText,
+                town: optionalText,
+                city: optionalText,
+                municipality: optionalText,
+                road: optionalText,
+            }),
+        ),
+        undefined,
+    ),
     name: optionalText,
     display_name: optionalText,
 });
@@ -54,13 +56,18 @@ const placeSchema = z.object({
     display_name: z.string(),
     lat: z
         .string()
-        .refine(
-            (value) => value.trim() !== "" && Math.abs(Number(value)) <= 90,
+        .check(
+            z.refine(
+                (value) => value.trim() !== "" && Math.abs(Number(value)) <= 90,
+            ),
         ),
     lon: z
         .string()
-        .refine(
-            (value) => value.trim() !== "" && Math.abs(Number(value)) <= 180,
+        .check(
+            z.refine(
+                (value) =>
+                    value.trim() !== "" && Math.abs(Number(value)) <= 180,
+            ),
         ),
 });
 
@@ -93,7 +100,7 @@ function isStationCollection(text: string) {
     );
 }
 
-const stationCollectionSchema = z.string().refine(isStationCollection);
+const stationCollectionSchema = z.string().check(z.refine(isStationCollection));
 
 // Search and reverse lookups share Nominatim's one-request-per-second limit.
 let nextNominatimRequestAt = 0;

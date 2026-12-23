@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from "zod/mini";
 import {
     RESPONSE_CACHE_PREFIX,
     readResponseCache,
@@ -17,7 +17,7 @@ export interface ResponseCachePolicy<T> {
      * Types and validates fresh and cached responses. The raw response is kept,
      * so the schema must not transform values.
      */
-    schema: z.ZodType<T>;
+    schema: z.ZodMiniType<T>;
 }
 
 /** A policy before the caller has added the schema of its response. */
@@ -41,26 +41,29 @@ export interface CachedFetchResult<T> {
 }
 
 // Zod requires even unknown keys to be present unless they are optional.
-const anyValue = z.unknown().optional();
+const anyValue = z.optional(z.unknown());
 
 // Fields that never invalidated an entry are normalized instead of rejected.
-const numberOrNull = anyValue.transform((value) =>
-    typeof value === "number" ? value : null,
+const numberOrNull = z.pipe(
+    anyValue,
+    z.transform((value) => (typeof value === "number" ? value : null)),
 );
 
-const optionalMessage = anyValue.transform((value) =>
-    typeof value === "string" ? value : undefined,
+const optionalMessage = z.pipe(
+    anyValue,
+    z.transform((value) => (typeof value === "string" ? value : undefined)),
 );
 
-const numberOrZero = anyValue.transform((value) =>
-    typeof value === "number" ? value : 0,
+const numberOrZero = z.pipe(
+    anyValue,
+    z.transform((value) => (typeof value === "number" ? value : 0)),
 );
 
 const sharedEntryFields = {
     lastAttemptAt: z.number(),
     measurementAt: numberOrNull,
     error: optionalMessage,
-    failureCount: z.int().nonnegative().optional(),
+    failureCount: z.optional(z.int().check(z.nonnegative())),
 };
 
 const cacheEntrySchema = z.discriminatedUnion("hasData", [

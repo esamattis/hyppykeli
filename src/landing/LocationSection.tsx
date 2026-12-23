@@ -10,7 +10,7 @@ export function LocationSection({ form }: { form: DropzoneForm }) {
                 form={form}
                 name="name"
                 label={t("landing.name")}
-                inputLabel="nimi"
+                inputLabel={t("landing.nameInput")}
                 placeholder="My DZ"
                 required={true}
             />
@@ -20,7 +20,7 @@ export function LocationSection({ form }: { form: DropzoneForm }) {
                         form={form}
                         name="lat"
                         label={t("landing.latitude")}
-                        inputLabel="leveysaste"
+                        inputLabel={t("landing.latitudeInput")}
                         placeholder="60.1234"
                         onPaste={form.pasteCoordinates}
                     />
@@ -30,7 +30,7 @@ export function LocationSection({ form }: { form: DropzoneForm }) {
                         form={form}
                         name="lon"
                         label={t("landing.longitude")}
-                        inputLabel="pituusaste"
+                        inputLabel={t("landing.longitudeInput")}
                         placeholder="24.1234"
                         help={t("landing.decimal")}
                     />

@@ -104,6 +104,24 @@ test("form inputs can be cleared", async ({ page }) => {
     ).toHaveCount(0);
 });
 
+test("clear buttons are named in the selected language", async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem("language", "en"));
+    await page.goto("/?no_redirect");
+
+    for (const [label, clearLabel] of [
+        ["Name", "Clear name"],
+        ["Latitude", "Clear latitude"],
+        ["Longitude", "Clear longitude"],
+    ]) {
+        const field = page.getByLabel(label, { exact: true });
+        await field.fill("61");
+        await page
+            .getByRole("button", { name: clearLabel, exact: true })
+            .click();
+        await expect(field).toHaveValue("");
+    }
+});
+
 test("creating a DZ omits empty query parameters", async ({ page }) => {
     await page.goto("/?no_redirect");
 

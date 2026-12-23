@@ -81,6 +81,7 @@ export function createJumpRunEdits({
 
     const undo = () => {
         disableAutomaticJumpRun();
+        openingTarget.setPlacementUnavailable(null);
         if (jumpers.length > 1) {
             applyJumpers(jumpers.slice(0, -1));
         } else {
