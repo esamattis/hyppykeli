@@ -149,14 +149,14 @@ export function Title() {
                             <Icon name="pen" size={12} />
                         </Button>
                     </span>
-                    <span class="title-elevation block text-xs font-normal text-muted">
+                    <span class="title-elevation block text-sm font-normal tracking-normal text-muted">
                         {t(
                             "title.elevation",
                             String(Math.round(DROPZONE_ELEVATION.value)),
                         )}
                     </span>
                 </span>
-                <span class="title-temp block min-w-0 shrink-0 font-mono text-[0.65em] whitespace-nowrap text-muted max-desktop:text-lg">
+                <span class="title-temp block min-w-0 shrink-0 font-mono text-[0.65em] tracking-normal whitespace-nowrap text-muted max-desktop:text-lg">
                     {isNullish(temperature) ? null : (
                         <Temperatures ground={temperature} time={time} />
                     )}
