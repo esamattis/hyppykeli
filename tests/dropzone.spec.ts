@@ -18,6 +18,24 @@ const uniformUpperWinds = [7000, 5500, 4200, 3000, 1500, 800, 110]
     .map((height) => `10,0,${height}`)
     .join(";");
 
+/**
+ * Keep the weather refresh from replacing injected weather. No provider backs
+ * injected forecasts, so the poll that runs every five seconds would clear them.
+ * Polls join an active refresh, so one that never gets its response stops them.
+ */
+async function holdWeatherRefresh(page: Page) {
+    const url = "https://opendata.fmi.fi/**";
+    await page.route(url, () => {
+        // Left unanswered on purpose.
+    });
+    const request = page.waitForRequest(url);
+    await page.evaluate(async () => {
+        const { updateWeatherData } = await import("/src/weather/refresh.ts");
+        void updateWeatherData(true);
+    });
+    await request;
+}
+
 async function setUniformFreefallWind(page: Page) {
     await page.evaluate(async () => {
         // IndexedDB hydration is asynchronous; finish startup before injecting winds.
@@ -5188,6 +5206,7 @@ test("cloud card hides empty model levels, preserves CAVOK, and shows one sun wi
 test("cloud summary stays at 24 hours while the detailed table shows 48 hourly entries", async ({
     page,
 }) => {
+    await holdWeatherRefresh(page);
     const labels = await page.evaluate(async () => {
         const { FORECASTS, FORECAST_SOURCE } =
             await import("/src/weather/state.ts");
@@ -5232,9 +5251,61 @@ test("cloud summary stays at 24 hours while the detailed table shows 48 hourly e
     await expect(headers).toHaveCount(25);
 });
 
+test("detailed cloud forecast stays open and focused when its longer forecast fails", async ({
+    page,
+}) => {
+    // The first hour of the fixture. Timers keep running.
+    await page.clock.setFixedTime(new Date("2024-07-01T08:10:00Z"));
+    let failedRequests = 0;
+    await page.route("https://opendata.fmi.fi/**", (route) => {
+        const params = new URL(route.request().url()).searchParams;
+        const hours =
+            (Date.parse(params.get("endtime")) -
+                Date.parse(params.get("starttime"))) /
+            (60 * 60 * 1000);
+        if (hours > 24) {
+            failedRequests++;
+            return route.fulfill({ status: 503 });
+        }
+        return route.fulfill({
+            contentType: "application/xml",
+            path: "tests/fixtures/forecast.xml",
+        });
+    });
+    await page.goto("/dz/?name=Cloud+DZ&lat=62.4&lon=25.6");
+    await page
+        .locator("#clouds .cloud-forecast")
+        .getByRole("button", {
+            name: "Yksityiskohtainen pilviennuste taulukkona",
+        })
+        .click();
+    const dialog = page.getByRole("dialog", {
+        name: "Yksityiskohtainen pilviennuste",
+    });
+    const help = dialog.getByRole("button", {
+        name: "Matalat pilvet: Ohje",
+        exact: true,
+    });
+    await help.focus();
+    await expect.poll(() => failedRequests).toBe(1);
+    // The same refresh as the poll. The first call may join one that started
+    // before the dialog opened.
+    await page.evaluate(async () => {
+        const { updateWeatherData } = await import("/src/weather/refresh.ts");
+        await updateWeatherData();
+        await updateWeatherData();
+    });
+    await expect(dialog).toBeVisible();
+    await expect(help).toBeFocused();
+    await expect(dialog.locator(".forecast-source-label").first()).toHaveText(
+        "FMI",
+    );
+});
+
 test("compact cloud forecast opens detailed FMI and Open-Meteo table", async ({
     page,
 }) => {
+    await holdWeatherRefresh(page);
     const currentHourLabel = await page.evaluate(async () => {
         const { FORECASTS, FORECAST_SOURCE } =
             await import("/src/weather/state.ts");

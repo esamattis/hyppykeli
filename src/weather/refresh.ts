@@ -255,11 +255,14 @@ async function fetchMetar({ cacheOnly, signal, forceFetch }: RefreshOptions) {
     }
 }
 
-function getForecastRange() {
-    return detailedForecastSettingsKey === weatherSettingsKey() ? 48 : 24;
-}
+const SUMMARY_FORECAST_HOURS = 24;
+const DETAILED_FORECAST_HOURS = 48;
 
-async function fetchForecasts(coordinates: string, options: RefreshOptions) {
+async function fetchForecastRange(
+    coordinates: string,
+    range: number,
+    options: RefreshOptions,
+) {
     let stale = true;
 
     const result = await fetchFmiForecasts(coordinates, {
@@ -267,8 +270,34 @@ async function fetchForecasts(coordinates: string, options: RefreshOptions) {
         onCacheStatus: (value) => {
             stale = value;
         },
-        range: getForecastRange(),
+        range,
     });
+
+    return result && { ...result, stale };
+}
+
+async function fetchLongestForecast(
+    coordinates: string,
+    options: RefreshOptions,
+) {
+    if (detailedForecastSettingsKey === weatherSettingsKey()) {
+        const detailed = await fetchForecastRange(
+            coordinates,
+            DETAILED_FORECAST_HOURS,
+            options,
+        );
+        if (detailed || options.signal.aborted) {
+            return detailed;
+        }
+    }
+
+    // The ranges are cached separately. When the longer one is unavailable, keep
+    // the shorter one: clearing it would close the table the visitor is reading.
+    return fetchForecastRange(coordinates, SUMMARY_FORECAST_HOURS, options);
+}
+
+async function fetchForecasts(coordinates: string, options: RefreshOptions) {
+    const result = await fetchLongestForecast(coordinates, options);
     if (!result || options.signal.aborted) {
         return false;
     }
@@ -281,7 +310,7 @@ async function fetchForecasts(coordinates: string, options: RefreshOptions) {
 
     publish(FORECASTS, result.forecasts);
     FORECAST_SOURCE.value = "FMI";
-    publish(STALE_FORECASTS, stale);
+    publish(STALE_FORECASTS, result.stale);
     return true;
 }
 
