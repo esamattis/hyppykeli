@@ -3,6 +3,7 @@ import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite";
 import { inlineHeadInit } from "./vite/inlineHeadInit.ts";
 import { prerenderLanding } from "./vite/prerenderLanding.ts";
+import { sharedHtml } from "./vite/sharedHtml.ts";
 
 export default defineConfig({
     // Two real pages; unknown paths must not fall back to the landing page.
@@ -13,7 +14,13 @@ export default defineConfig({
     // Hostname of the local reverse proxy in front of the dev and preview servers;
     // preview uses the same list.
     server: { allowedHosts: ["hyppykeli.lab.esamatti.fi"] },
-    plugins: [preact(), tailwindcss(), inlineHeadInit(), prerenderLanding()],
+    plugins: [
+        preact(),
+        tailwindcss(),
+        sharedHtml(),
+        inlineHeadInit(),
+        prerenderLanding(),
+    ],
     build: {
         // Keep hashed files apart from the fixed names in public/assets.
         assetsDir: "static",
