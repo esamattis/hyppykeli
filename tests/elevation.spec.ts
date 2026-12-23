@@ -5,6 +5,17 @@ const label = "Hyppypaikan korkeus merenpinnasta (m)";
 const dz =
     "/dz/?fmisid=101191&MANUAL_ground_obs=2,2,0,1&MANUAL_upper_winds=42,0,7000;42,0,5500;42,0,4200;30,0,3000;15,0,1500;8,0,800;1.1,0,110";
 
+/**
+ * Finish the refresh that starts with the page. It publishes missing Open-Meteo
+ * data as null, which would overwrite winds injected before it ends.
+ */
+async function finishStartupRefresh(page) {
+    await page.evaluate(async () => {
+        const { updateWeatherData } = await import("/src/weather/refresh.ts");
+        await updateWeatherData();
+    });
+}
+
 async function useForecastWinds(page) {
     await page.evaluate(async () => {
         const { navigateQs } = await import("/src/state/query.ts");
@@ -89,6 +100,7 @@ test("elevation adjusts freefall, exit wind and canopy heights", async ({
     page,
 }) => {
     await page.goto(`${dz}&elevation=200`);
+    await finishStartupRefresh(page);
     await useForecastWinds(page);
     const result = await page.evaluate(async () => {
         const { getMapWindData } = await import("/src/map/windData.ts");
@@ -291,6 +303,7 @@ test("model terrain and missing forecast heights never fall back to nominal heig
     page,
 }) => {
     await page.goto(`${dz}&elevation=200`);
+    await finishStartupRefresh(page);
     const result = await page.evaluate(async () => {
         const { navigateQs } = await import("/src/state/query.ts");
         const { OM_DATA } = await import("/src/weather/state.ts");
@@ -378,6 +391,7 @@ test("drawn canopy paths join the opening and integrate elevation-adjusted wind 
     await page.goto(
         `${dz}&lat=62.4&lon=25.6&map_run_automatic=false&${new URLSearchParams(writeMapQuery("map_run_start", start))}`,
     );
+    await finishStartupRefresh(page);
     await expect(page.locator(".freefall-drift-line")).toHaveCount(1);
     await page.evaluate(async () => {
         const { Polyline } = await import("/tests/browser/leaflet.ts");
