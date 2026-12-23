@@ -170,18 +170,18 @@ export function startForAutomaticRun(
         return null;
     }
 
+    const circles = reachCircles(openings, group);
+    // Start within reach: the upwind rule fades out towards the edge of the
+    // reach, so it would otherwise still move openings outside it in calm wind.
     const upwindTranslation = closestTranslation(
-        preferredTranslation(openings),
+        closestWithinCircles(preferredTranslation(openings), circles),
         upwindConstraints(openings),
     );
     if (!upwindTranslation) {
         return null;
     }
 
-    const translation = closestWithinCircles(
-        upwindTranslation,
-        reachCircles(openings, group),
-    );
+    const translation = closestWithinCircles(upwindTranslation, circles);
 
     const [lat, lng] = driftCoordinates(target, { height: 0, ...translation });
     const start = { lat, lng };
@@ -348,6 +348,16 @@ function isOpeningUpwind(
         return true;
     }
 
+    const { direction, minimum } = upwind;
+    const planned = dot(translation, direction) + dot(offset, direction);
+    // Canopy reach may have moved the opening closer than the rule asks for.
+    const isRuleApplied =
+        planned >=
+        minimum + PROJECTION_MARGIN_METRES - CONSTRAINT_TOLERANCE_METRES;
+    if (!isRuleApplied) {
+        return true;
+    }
+
     const [exitLat, exitLng] = jumpRunCoordinates(
         start,
         settings,
@@ -360,15 +370,10 @@ function isOpeningUpwind(
         freefall,
     );
 
-    const { direction, minimum } = upwind;
-    // Canopy reach may have moved the run closer than the rule asks for.
-    const planned =
-        dot(translation, direction) +
-        dot(offset, direction) -
-        PROJECTION_MARGIN_METRES;
-
     const actual = dot(geographicOffset(target, { lat, lng }), direction);
-    return actual >= Math.min(minimum, planned);
+    // The curvature along a run of several kilometres may use up some of the
+    // buffer; that alone is no reason to leave the run out.
+    return actual >= minimum - UPWIND_BUFFER_METRES;
 }
 
 /** Great-circle distance from one position to another, split east and north. */

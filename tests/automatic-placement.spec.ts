@@ -200,6 +200,39 @@ test("a run longer than the reach is as little outside as possible at both ends"
     expect(outside[0]).toBeCloseTo(outside.at(-1), 0);
 });
 
+test("a long crosswind run that gives up upwind distance is still placed", () => {
+    // Bearings turn by more than the projection margin along a 5 km run.
+    const winds = profile(315, 10);
+    const group = Array.from({ length: 24 }, () => jumper);
+    const { start } = place(winds, group, { ...settings, direction: 90 });
+    expect(start).not.toBeNull();
+});
+
+test("curvature along a long run within reach only uses up some of the buffer", () => {
+    const winds = profile(315, 5);
+    const group = Array.from({ length: 24 }, () => ({
+        ...jumper,
+        openingHeight: 1500,
+    }));
+    const { start } = place(winds, group, { ...settings, direction: 90 });
+    expect(start).not.toBeNull();
+});
+
+test("a barely noticeable wind does not move a mixed group limited by reach", () => {
+    const group = Array.from({ length: 12 }, (_, index) =>
+        index ? { ...jumper, openingHeight: 1500 } : jumper,
+    );
+    const options = { ...settings, direction: 45, canopyGlideRatio: 2 };
+    const calm = place(profile(0, 0), group, options).openings[0];
+    for (const direction of [20, 70, 200]) {
+        const winds = profile(direction, 0.001);
+        const opening = place(winds, group, options).openings[0];
+        expect(
+            Math.hypot(opening.east - calm.east, opening.north - calm.north),
+        ).toBeLessThan(1);
+    }
+});
+
 test("canopy drift integrates interpolated winds by descent time, including higher openings", () => {
     const winds = profile(0, 0);
     winds.find((wind) => wind.height === 800).speed = 2;
