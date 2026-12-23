@@ -37,12 +37,14 @@ export function toWindVector({
 /** The inverse of toWindVector. A calm wind has no bearing. */
 export function toWindReading({ east, north }: WindVector) {
     const speed = Math.hypot(east, north);
-    const direction =
-        speed > CALM_SPEED
-            ? normalizeDegrees(toDegrees(Math.atan2(-east, -north)))
-            : null;
+    if (speed <= CALM_SPEED) {
+        return { speed: 0, direction: null };
+    }
 
-    return { speed, direction };
+    return {
+        speed,
+        direction: normalizeDegrees(toDegrees(Math.atan2(-east, -north))),
+    };
 }
 
 /** Interpolate components, so that bearings turn correctly across north. */

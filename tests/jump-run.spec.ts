@@ -1,6 +1,11 @@
 import { test, expect } from "@playwright/test";
 import { getFreefallDrift, getWindAtHeight } from "../src/map/freefall.ts";
 import {
+    interpolateWind,
+    toWindReading,
+    toWindVector,
+} from "../src/map/windVector.ts";
+import {
     createJumpRunCalculator,
     startForOpeningTarget,
     openingTargetForRun,
@@ -228,4 +233,13 @@ test("levels that cannot affect a descent may be missing", () => {
         calculate(profile, { ...settings, exitHeight: 4010 }).velocity,
     ).toBeNull();
     expect(getFreefallDrift(profile, 4010, 180, 1300)).toBeNull();
+});
+
+test("opposing winds that cancel out read as calm", () => {
+    const east = toWindVector({ speed: 10, direction: 90 });
+    const west = toWindVector({ speed: 10, direction: 270 });
+    expect(toWindReading(interpolateWind(east, west, 0.5))).toEqual({
+        speed: 0,
+        direction: null,
+    });
 });
