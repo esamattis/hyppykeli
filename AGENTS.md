@@ -2,6 +2,12 @@
 
 Coding rules for AI agents and humans alike.
 
+## Mobile first
+
+Mobile usage is the most important use case: skydivers check the weather on
+their phones at the dropzone. Design for small touch screens first, and check UI
+changes at phone width (360px) as well as on desktop.
+
 ## Translations
 
 When adding or updating translations, update all other language translations to
