@@ -1,0 +1,8 @@
+# Overrides the build settings of the Netlify dashboard.
+[build]
+command = "pnpm run build"
+publish = "dist"
+
+[build.environment]
+# Keep in sync with devEngines.runtime in package.json.
+NODE_VERSION = "26.10.0"

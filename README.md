@@ -8,8 +8,9 @@ Asenna riippuvuudet komennolla `mise exec -- pnpm install` ja käynnistä
 kehityspalvelin komennolla `mise exec -- pnpm run dev`. Muutokset `src`
 hakemistossa näkyvät heti selaimessa.
 
-Deploy tapahtuu kun tämän repon `main` branchiin tehdään push. Sivusto buildataan
-komennolla `pnpm run build` hakemistoon `dist`. PR:t tervetulleita
+Deploy tuotantoon: katso [deploy-to-production](.agents/skills/deploy-to-production/SKILL.md).
+
+PR:t tervetulleita
 
 Tää on TypeScriptillä, [Preactilla](https://preactjs.com/) ja
 [Vitellä](https://vite.dev/) toteutettu appi. Etusivu renderöidään buildissa valmiiksi

@@ -16,6 +16,8 @@ export default defineConfig({
     build: {
         // Keep hashed files apart from the fixed names in public/assets.
         assetsDir: "static",
+        // Readable stack traces and sources in the browser DevTools.
+        sourcemap: true,
         rolldownOptions: {
             input: { landing: "index.html", dz: "dz/index.html" },
         },
