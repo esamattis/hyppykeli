@@ -136,41 +136,66 @@ test("irregular wind levels preserve the aircraft-exit trajectory and reject inc
     );
 });
 
-test("wind selection always uses nearest altitude regardless of bearing or range", () => {
+test("winds are interpolated between levels and held constant outside them", () => {
     const profile = [
-        { height: 3935.6728, speed: 20, direction: 270 },
-        { height: 2748.6728, speed: 8, direction: 90 },
-        { height: 519.6728, speed: 5, direction: 180 },
+        { height: 4000, speed: 20, direction: 270 },
+        { height: 3000, speed: 8, direction: 90 },
+        { height: 500, speed: 5, direction: 180 },
     ];
-    for (const height of [4000, 3935.6728, 3500]) {
+    for (const height of [9000, 4000]) {
         expect(getWindAtHeight(profile, height).east).toBeCloseTo(20);
     }
-    for (const height of [3000, 2748.6728, 2000]) {
-        expect(getWindAtHeight(profile, height).east).toBeCloseTo(-8);
+    // Opposing winds pass through calm: 20 and -8 m/s, a quarter of the way up.
+    expect(getWindAtHeight(profile, 3250).east).toBeCloseTo(-1);
+    expect(getWindAtHeight(profile, 3000).east).toBeCloseTo(-8);
+    const between = getWindAtHeight(profile, 1750);
+    expect(between.east).toBeCloseTo(-4);
+    expect(between.north).toBeCloseTo(2.5);
+    for (const height of [500, 0]) {
+        expect(getWindAtHeight(profile, height).north).toBeCloseTo(5);
     }
-    expect(getWindAtHeight(profile, 0).north).toBeCloseTo(5);
-    // Ties consistently choose the higher level.
-    expect(
-        getWindAtHeight(profile, (3935.6728 + 2748.6728) / 2).east,
-    ).toBeCloseTo(20);
-    expect(
-        getWindAtHeight(
-            [{ ...profile[0], speed: null }, ...profile.slice(1)],
-            4000,
-        ),
-    ).toBeNull();
+    // A missing level is used up to the levels next to it, but not at them.
+    const missing = [{ ...profile[0], speed: null }, ...profile.slice(1)];
+    expect(getWindAtHeight(missing, 4000)).toBeNull();
+    expect(getWindAtHeight(missing, 3001)).toBeNull();
+    expect(getWindAtHeight(missing, 3000)).not.toBeNull();
     expect(getWindAtHeight(profile, NaN)).toBeNull();
     expect(getWindAtHeight([], 4000)).toBeNull();
 });
 
-test("drift integrates nearest-level regions exactly and supports a single wind level", () => {
+test("wind interpolation turns the short way across north", () => {
+    const profile = [
+        { height: 100, speed: 10, direction: 350 },
+        { height: 0, speed: 10, direction: 10 },
+    ];
+    const middle = getWindAtHeight(profile, 50);
+    expect(middle.east).toBeCloseTo(0, 10);
+    expect(middle.north).toBeCloseTo(-10 * Math.cos(Math.PI / 18), 10);
+});
+
+test("a calm level needs no bearing in freefall or for the aircraft", () => {
+    const profile = [
+        { height: 4000, speed: 0, direction: null },
+        { height: 2000, speed: 10, direction: 270 },
+        { height: 800, speed: 0, direction: null },
+    ];
+    // Mean winds of 5 m/s over 2000 m and 1200 m, descending at 50 m/s.
+    const end = getFreefallDrift(profile).at(-1);
+    expect(end.east).toBeCloseTo((5 * 3200) / 50, 8);
+    const calculation = createJumpRunCalculator()(profile, settings);
+    expect(calculation.velocity.ground.east).toBeCloseTo(157 / 3.6, 8);
+    expect(calculation.drift(jumper)).not.toBeNull();
+});
+
+test("drift integrates linear wind sections exactly and supports a single wind level", () => {
     const profile = [
         { height: 2101, speed: 10, direction: 270 },
         { height: 999, speed: 20, direction: 90 },
     ];
-    // Boundary is 1550 m: 2450 m east wind, then 750 m west wind at 50 m/s.
+    // Constant 10 m/s down to 2101 m, a mean of -5 m/s down to 999 m, then
+    // constant -20 m/s, at 50 m/s.
     const end = getFreefallDrift(profile).at(-1);
-    expect(end.east).toBeCloseTo((2450 * 10 - 750 * 20) / 50, 8);
+    expect(end.east).toBeCloseTo((1899 * 10 - 1102 * 5 - 199 * 20) / 50, 8);
     expect(getFreefallDrift(profile.slice(0, 1)).at(-1).east).toBeCloseTo(
         640,
         8,
@@ -182,28 +207,25 @@ test("drift integrates nearest-level regions exactly and supports a single wind 
     expect(calculation.drift(jumper).at(-1).height).toBe(800);
 });
 
-test("decimal midpoint ties use the upper wind for aircraft and descent boundaries", () => {
+test("levels that cannot affect a descent may be missing", () => {
     const profile = [
-        { height: 2748.6728, speed: 10, direction: 270 },
-        { height: 1208.6728, speed: 20, direction: 90 },
+        { height: 5500, speed: null, direction: null },
+        { height: 4000, speed: 10, direction: 270 },
+        { height: 1208.6728, speed: 10, direction: 270 },
+        { height: 500, speed: null, direction: null },
     ];
-    const boundary = (profile[0].height + profile[1].height) / 2;
-    expect(getWindAtHeight(profile, boundary).east).toBeCloseTo(10, 8);
-    expect(getWindAtHeight(profile, boundary - 1e-9).east).toBeCloseTo(-20, 8);
+    const opening = { ...jumper, openingHeight: 1208.6728 };
     const calculate = createJumpRunCalculator();
+    expect(calculate(profile, settings).drift(opening)).not.toBeNull();
     expect(
-        calculate(profile, { ...settings, exitHeight: boundary }).velocity
-            .ground.east,
-    ).toBeCloseTo(settings.speedKmh / 3.6 + 10, 8);
-    // Missing wind below an opening exactly on the boundary is never used.
-    const missingBelow = [profile[0], { ...profile[1], speed: null }];
+        getFreefallDrift(profile, 4000, 180, 1208.6728).at(-1).east,
+    ).toBeCloseTo(((4000 - 1208.6728) * 10) / 50, 8);
+    // Just outside the levels, the missing ones are needed.
     expect(
-        getFreefallDrift(missingBelow, 4000, 180, boundary).at(-1).east,
-    ).toBeCloseTo(((4000 - boundary) * 10) / 50, 8);
+        calculate(profile, settings).drift({ ...opening, openingHeight: 1200 }),
+    ).toBeNull();
     expect(
-        calculate(missingBelow, settings).drift({
-            ...jumper,
-            openingHeight: boundary,
-        }),
-    ).not.toBeNull();
+        calculate(profile, { ...settings, exitHeight: 4010 }).velocity,
+    ).toBeNull();
+    expect(getFreefallDrift(profile, 4010, 180, 1300)).toBeNull();
 });

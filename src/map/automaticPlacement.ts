@@ -1,11 +1,14 @@
-import { CANOPY_PATTERN_HEIGHT, getCanopyDrift } from "#app/map/canopy.ts";
+import { getCanopyReach } from "#app/map/canopy.ts";
 import {
     EARTH_RADIUS_METRES,
     driftCoordinates,
     jumpRunCoordinates,
 } from "#app/map/freefall.ts";
+import { closestWithinCircles } from "#app/map/circles.ts";
 import { toRadians } from "#app/shared/angles.ts";
+import type { Circle } from "#app/map/circles.ts";
 import type {
+    CanopyReachArea,
     FreefallDriftPoint,
     WindVector,
     JumpRunJumper,
@@ -15,23 +18,41 @@ import type {
 } from "#app/map/types.ts";
 import type { LatLngLiteral } from "leaflet";
 
-interface AutomaticOpeningCheck {
+interface PlannedOpening {
     index: number;
-    opening: FreefallDriftPoint;
-    directions: WindVector[];
+    /** From the jumper's own exit. */
+    freefall: FreefallDriftPoint;
+    /** From the first exit of the run. */
+    offset: WindVector;
+    /** Opening positions that can reach the target, relative to the target. */
+    reach: CanopyReachArea;
+    upwind: UpwindRule | null;
 }
 
-interface OpeningWindConstraint {
+/** An opening must be at least `minimum` metres from the target in `direction`. */
+interface UpwindRule {
     direction: WindVector;
     minimum: number;
 }
 
-// Planning assumptions, also stated in the map help. This is wind drift only,
-// not a canopy glide/reachability model.
+/** Keeps the whole run at least `minimum` metres away in `direction`. */
+type RunConstraint = UpwindRule;
+
+// Planning assumptions.
 const UPWIND_BUFFER_METRES = 50;
 
+/**
+ * Openings must be upwind once the wind is this strong compared with the
+ * canopy's airspeed: 5 m/s for the default canopy. In a lighter wind a canopy
+ * can fly back upwind, so the rule eases off gradually. Otherwise a barely
+ * noticeable wind would move the run by half its length, and turn it around
+ * the target whenever the wind turns.
+ */
+const FULL_UPWIND_RULE_WIND_RATIO = 1 / 3;
+
 // Numerical tolerances are separate from the planning assumptions above.
-const PROJECTION_MARGIN_METRES = 1;
+// Bearings turn along kilometres of drift, by several metres in the north.
+const PROJECTION_MARGIN_METRES = 5;
 const ZERO_DRIFT_TOLERANCE_METRES = 1e-6;
 const CONSTRAINT_TOLERANCE_METRES = 1e-7;
 // Unit-vector distance and determinant magnitude, respectively (dimensionless).
@@ -48,7 +69,7 @@ const dot = (a: WindVector, b: WindVector) =>
  */
 function closestTranslation(
     preferred: WindVector,
-    constraints: OpeningWindConstraint[],
+    constraints: RunConstraint[],
 ): WindVector | null {
     let best: WindVector | null = null;
     let distance = Infinity;
@@ -114,9 +135,15 @@ function closestTranslation(
 }
 
 /**
- * Place every predicted opening upwind of the landing point relative to its
- * time-integrated canopy drift. Prefer the offset compensating that drift,
- * then enforce the individual opening constraints.
+ * Place the run so that the wind alone would carry the canopies to the target,
+ * on average. Then move it, if needed, to have every opening upwind of the
+ * target relative to its time-integrated canopy drift.
+ *
+ * Canopy reach comes first: an opening outside it cannot get to the target at
+ * all, so a run too long for both rules gives up some of the upwind distance.
+ * A run too long even for the reach has its openings as little outside as
+ * possible.
+ *
  * Wind heights are above the dropzone; they must include ground (0 m).
  * @param winds Descending altitude order, including ground.
  */
@@ -132,101 +159,139 @@ export function startForAutomaticRun(
         return null;
     }
 
-    const plan = collectOpenings(
+    const openings = planOpenings(
         settings,
         group,
         calculation,
         velocity.ground,
         winds,
     );
-    if (!plan) {
+    if (!openings) {
         return null;
     }
 
-    const translation = closestTranslation(plan.preferred, plan.constraints);
-    if (!translation) {
+    const upwindTranslation = closestTranslation(
+        preferredTranslation(openings),
+        upwindConstraints(openings),
+    );
+    if (!upwindTranslation) {
         return null;
     }
+
+    const translation = closestWithinCircles(
+        upwindTranslation,
+        reachCircles(openings, group),
+    );
 
     const [lat, lng] = driftCoordinates(target, { height: 0, ...translation });
     const start = { lat, lng };
     // Check the same spherical positions that the map will render. Large offsets
     // or near-opposing winds must not escape the constraints through projection.
-    const staysUpwind = plan.checks.every((check) =>
-        isOpeningUpwind(target, start, settings, velocity.ground, check),
+    const staysUpwind = openings.every((opening) =>
+        isOpeningUpwind(
+            target,
+            start,
+            translation,
+            settings,
+            velocity.ground,
+            opening,
+        ),
     );
 
     return staysUpwind ? start : null;
 }
 
-/**
- * Each jumper's opening relative to the first exit, the resulting constraints
- * on translating the run, and the preferred translation.
- */
-function collectOpenings(
+/** Each jumper's opening, and where it has to be; null if any is unknown. */
+function planOpenings(
     settings: JumpRunSettings,
     group: JumpRunJumper[],
     calculation: JumpRunCalculation,
     groundVelocity: WindVector,
     winds: WindAtHeight[],
-) {
-    const constraints: OpeningWindConstraint[] = [];
-    const preferred = { east: 0, north: 0 };
-    const checks: AutomaticOpeningCheck[] = [];
+): PlannedOpening[] | null {
+    const openings: PlannedOpening[] = [];
     for (const [index, jumper] of group.entries()) {
-        const opening = calculation.drift(jumper)?.at(-1);
-        if (!opening) {
+        const freefall = calculation.drift(jumper)?.at(-1);
+        const reach = getCanopyReach(
+            winds,
+            jumper.openingHeight,
+            settings.canopyGlideRatio,
+            settings.canopyDescentRateMps,
+        );
+        if (!freefall || !reach) {
             return null;
         }
 
         const seconds = settings.separationSeconds * index;
-        const offset = {
-            east: opening.east + groundVelocity.east * seconds,
-            north: opening.north + groundVelocity.north * seconds,
-        };
-
-        const drift = getCanopyDrift(
-            winds,
-            jumper.openingHeight,
-            settings.canopyDescentRateMps,
-            CANOPY_PATTERN_HEIGHT,
-        )?.at(-1);
-        if (!drift) {
-            return null;
-        }
-
-        const directions: WindVector[] = [];
-        const distance = Math.hypot(drift.east, drift.north);
-        if (distance > ZERO_DRIFT_TOLERANCE_METRES) {
-            const direction = {
-                east: -drift.east / distance,
-                north: -drift.north / distance,
-            };
-
-            directions.push(direction);
-
-            // The margin absorbs local-plane/spherical projection error;
-            // the final geographic openings are checked as well.
-            const minimum =
-                UPWIND_BUFFER_METRES +
-                PROJECTION_MARGIN_METRES -
-                dot(offset, direction);
-
-            addConstraint(constraints, { direction, minimum });
-        }
-
-        preferred.east -= (offset.east + drift.east) / group.length;
-        preferred.north -= (offset.north + drift.north) / group.length;
-        checks.push({ index, opening, directions });
+        openings.push({
+            index,
+            freefall,
+            offset: {
+                east: freefall.east + groundVelocity.east * seconds,
+                north: freefall.north + groundVelocity.north * seconds,
+            },
+            reach,
+            upwind: getUpwindRule(reach),
+        });
     }
 
-    return { constraints, preferred, checks };
+    return openings;
+}
+
+/** The reach is centred upwind of the target by the canopy's wind drift. */
+function getUpwindRule(reach: CanopyReachArea): UpwindRule | null {
+    const drift = Math.hypot(reach.east, reach.north);
+    if (drift <= ZERO_DRIFT_TOLERANCE_METRES) {
+        return null;
+    }
+
+    // Drift and glide take the same time, so this also compares the speeds.
+    const windRatio = drift / reach.radius;
+    const strength = Math.min(1, windRatio / FULL_UPWIND_RULE_WIND_RATIO);
+
+    return {
+        direction: { east: reach.east / drift, north: reach.north / drift },
+        // At no strength, any opening within the reach is far enough upwind.
+        minimum:
+            strength * UPWIND_BUFFER_METRES - (1 - strength) * reach.radius,
+    };
+}
+
+/** Compensate the average wind drift of the canopies. */
+function preferredTranslation(openings: PlannedOpening[]): WindVector {
+    const translation = { east: 0, north: 0 };
+    for (const { offset, reach } of openings) {
+        translation.east += (reach.east - offset.east) / openings.length;
+        translation.north += (reach.north - offset.north) / openings.length;
+    }
+
+    return translation;
+}
+
+/** The upwind rules of the openings as constraints on the whole run. */
+function upwindConstraints(openings: PlannedOpening[]): RunConstraint[] {
+    const constraints: RunConstraint[] = [];
+    for (const { offset, upwind } of openings) {
+        if (!upwind) {
+            continue;
+        }
+
+        const { direction } = upwind;
+        // The margin absorbs local-plane/spherical projection error;
+        // the final geographic openings are checked as well.
+        const minimum =
+            upwind.minimum + PROJECTION_MARGIN_METRES - dot(offset, direction);
+
+        addConstraint(constraints, { direction, minimum });
+    }
+
+    return constraints;
 }
 
 /** Keep only the strictest constraint in each direction. */
 function addConstraint(
-    constraints: OpeningWindConstraint[],
-    { direction, minimum }: OpeningWindConstraint,
+    constraints: RunConstraint[],
+    { direction, minimum }: RunConstraint,
 ) {
     const existing = constraints.find(
         (item) =>
@@ -242,13 +307,47 @@ function addConstraint(
     }
 }
 
+/**
+ * Translations of the run that keep the openings within canopy reach. Similar
+ * jumpers open along a straight line, so only the first and the last of them
+ * can be the furthest from the centre of their reach.
+ */
+function reachCircles(
+    openings: PlannedOpening[],
+    group: JumpRunJumper[],
+): Circle[] {
+    const profileEnds = new Map<
+        string,
+        { first: PlannedOpening; last: PlannedOpening }
+    >();
+    for (const opening of openings) {
+        const jumper = group[opening.index];
+        const profile = `${jumper?.speedKmh}/${jumper?.openingHeight}`;
+        const first = profileEnds.get(profile)?.first ?? opening;
+        profileEnds.set(profile, { first, last: opening });
+    }
+
+    return [...profileEnds.values()]
+        .flatMap(({ first, last }) => [first, last])
+        .map(({ offset, reach }) => ({
+            east: reach.east - offset.east,
+            north: reach.north - offset.north,
+            radius: Math.max(0, reach.radius - PROJECTION_MARGIN_METRES),
+        }));
+}
+
 function isOpeningUpwind(
     target: LatLngLiteral,
     start: LatLngLiteral,
+    translation: WindVector,
     settings: JumpRunSettings,
     groundVelocity: WindVector,
-    { index, opening, directions }: AutomaticOpeningCheck,
+    { index, freefall, offset, upwind }: PlannedOpening,
 ) {
+    if (!upwind) {
+        return true;
+    }
+
     const [exitLat, exitLng] = jumpRunCoordinates(
         start,
         settings,
@@ -258,13 +357,18 @@ function isOpeningUpwind(
 
     const [lat, lng] = driftCoordinates(
         { lat: exitLat, lng: exitLng },
-        opening,
+        freefall,
     );
 
-    const offset = geographicOffset(target, { lat, lng });
-    return !directions.some(
-        (direction) => dot(offset, direction) < UPWIND_BUFFER_METRES,
-    );
+    const { direction, minimum } = upwind;
+    // Canopy reach may have moved the run closer than the rule asks for.
+    const planned =
+        dot(translation, direction) +
+        dot(offset, direction) -
+        PROJECTION_MARGIN_METRES;
+
+    const actual = dot(geographicOffset(target, { lat, lng }), direction);
+    return actual >= Math.min(minimum, planned);
 }
 
 /** Great-circle distance from one position to another, split east and north. */

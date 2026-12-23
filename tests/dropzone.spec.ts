@@ -1916,10 +1916,10 @@ test("higher forecast levels supply exit winds and drift at 6000 metres", async 
         };
     });
     expect(result.heights).toEqual([7000, 5500, 4200, 3000, 1500, 800, 110]);
-    expect(result.exit.east).toBeCloseTo(-20);
+    expect(result.exit.east).toBeCloseTo(-20 + (50 * 500) / 1500);
     expect(result.top.east).toBeCloseTo(30);
     expect(result.drift.east).not.toBeCloseTo(result.lowerDrift.east);
-    expect(result.velocity.air.east).toBeCloseTo(20);
+    expect(result.velocity.air.east).toBeCloseTo(20 - (50 * 500) / 1500);
     expect(result.averageWind.label).toBe("≈ 6000-1000 m");
 });
 
@@ -2322,7 +2322,12 @@ test("manual altitude table updates drift and restores cleared values", async ({
     await table.locator('[name="MANUAL_upper_winds_2_speed"]').fill("20");
     await table.locator('[name="MANUAL_upper_winds_2_direction"]').fill("270");
     const upperEdited = await readDrift();
-    expect(upperEdited.mean.speed).toBeCloseTo(Math.hypot(8000, 26000) / 3000);
+    // Interpolate between 20 m/s west at 4200 m and 10 m/s north at 3000 m.
+    const meanEast = 1000 * ((20 * 1000) / 1200 / 2);
+    const meanNorth = 1000 * ((10 + (10 * 200) / 1200) / 2) + 2000 * 10;
+    expect(upperEdited.mean.speed).toBeCloseTo(
+        Math.hypot(meanEast, meanNorth) / 3000,
+    );
     expect(upperEdited.freefall.east).toBeGreaterThan(original.freefall.east);
     expect(upperEdited.canopy).toEqual(original.canopy);
     await table.locator('[name="MANUAL_upper_winds_6_speed"]').fill("30");
@@ -2533,7 +2538,7 @@ test("wind level selection supports clicks, keyboard and forecast refreshes", as
     await altitude.focus();
     await page.keyboard.press("Enter");
     await expect(altitude).toHaveAttribute("aria-pressed", "true");
-    // Raising the exit adds the nearest higher layers to the bar.
+    // Raising the exit adds the layers on both sides of it to the bar.
     await page.evaluate(async () => {
         const { QUERY_PARAMS, navigateQs } =
             await import("/src/state/query.ts");
@@ -2558,7 +2563,7 @@ test("wind level selection supports clicks, keyboard and forecast refreshes", as
         });
     });
     await expect(windIcon(page, "≈ 5500 m")).toHaveCount(1);
-    await expect(windIcon(page, "≈ 7000 m")).toHaveCount(0);
+    await expect(windIcon(page, "≈ 7000 m")).toHaveCount(1);
     await page.evaluate(async () => {
         const { QUERY_PARAMS, navigateQs } =
             await import("/src/state/query.ts");
@@ -2674,19 +2679,19 @@ test("freefall drift integrates altitude winds from 4000 to 800 metres", async (
     expect(result.end.east).toBeCloseTo(0);
     expect(result.east.east).toBeCloseTo(-640);
     expect(result.east.north).toBeCloseTo(0);
-    expect(result.shear.north).toBeCloseTo(-1532);
+    expect(result.shear.north).toBeCloseTo(-(3200 * 24) / 50);
     expect(result.wrap.north).toBeLessThan(-639);
     expect(result.calm).toEqual({ height: 800, east: 0, north: 0 });
     expect(result.missing).toBeNull();
     expect(result.custom.height).toBe(1200);
     expect(result.custom.north).toBeCloseTo(-353.25);
     expect(result.customShear.north).toBeCloseTo(
-        -(1305 * 30 + 1050 * 15) / (240 / 3.6),
+        -(2355 * ((35.55 + 12) / 2)) / (240 / 3.6),
     );
     expect(result.invalid).toBeNull();
 });
 
-test("jump run converts true airspeed using nearest-level exit wind and ground track", async ({
+test("jump run converts true airspeed using interpolated exit wind and ground track", async ({
     page,
 }) => {
     const result = await page.evaluate(async () => {
@@ -2766,8 +2771,8 @@ test("jump run converts true airspeed using nearest-level exit wind and ground t
             120 / 3.6,
         );
     }
-    expect(result.shear.ground.north).toBeCloseTo(120 / 3.6 - 20);
-    expect(result.wrap.east).toBeCloseTo(10 * Math.sin((10 * Math.PI) / 180));
+    expect(result.shear.ground.north).toBeCloseTo(120 / 3.6 - 18);
+    expect(result.wrap.east).toBeCloseTo(0);
     expect(result.wrap.north).toBeCloseTo(-10 * Math.cos((10 * Math.PI) / 180));
     expect(result.exact.north).toBeCloseTo(-10);
     expect(result.missing).toBeNull();
@@ -3127,9 +3132,10 @@ test.describe("upper wind forecast timezones", () => {
             }, offset);
 
             const altitude = windIcon(page, "≈ 4000 m");
+            // The map is halfway from 19 m/s 242° to the next hour's forecast.
             await expect(altitude).toHaveAttribute(
                 "aria-label",
-                /19 m\/s 242°/,
+                /20 m\/s 243°/,
             );
             const compact = page.locator(".upperwinds-compact");
             await expect(compact.locator("th.current-column")).toHaveText(
@@ -3581,7 +3587,7 @@ test("jump run turns into the selected wind around the opening center", async ({
     await expect(map.locator(".freefall-drift-line")).toHaveCount(6);
     const opening = await middleOpening(page);
     for (const [label, direction] of [
-        ["≈ 4000-1000 m", 284.97871603010344],
+        ["≈ 4000-1000 m", 285.0525347292169],
         ["4200 m", 225],
         ["3000 m", 270],
         ["1500 m", 315],

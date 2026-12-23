@@ -1,6 +1,5 @@
-import { getWindAtHeight } from "#app/map/freefall.ts";
+import { integrateWindDrift } from "#app/map/freefall.ts";
 import type {
-    WindVector,
     WindAtHeight,
     FreefallDriftPoint,
     CanopyReachArea,
@@ -9,55 +8,6 @@ import type {
 export const DEFAULT_CANOPY_DESCENT_RATE_MPS = 5;
 export const DEFAULT_CANOPY_GLIDE_RATIO = 3;
 export const CANOPY_PATTERN_HEIGHT = 300;
-
-/**
- * Linearly interpolate east/north components, preserving each reported wind.
- * Outside the profile, hold the closest endpoint wind constant.
- * @param winds Descending altitude order.
- */
-export function getCanopyWindAtHeight(
-    winds: WindAtHeight[],
-    height: number,
-): WindVector | null {
-    // Calm readings have no required bearing. The shared lookup also validates
-    // heights and ordering, and rejects missing data rather than skipping it.
-    const profile = winds.map((wind) =>
-        wind.speed === 0 ? { ...wind, direction: 0 } : wind,
-    );
-
-    const nearest = getWindAtHeight(profile, height);
-    if (!nearest) {
-        return null;
-    }
-
-    // Reported levels and heights outside the profile need no interpolation.
-    const belowIndex = profile.findIndex((wind) => wind.height <= height);
-    const above = profile[belowIndex - 1];
-    const below = profile[belowIndex];
-    if (!above || !below || height === below.height) {
-        return nearest;
-    }
-
-    return interpolateWind(above, below, height);
-}
-
-function interpolateWind(
-    above: WindAtHeight,
-    below: WindAtHeight,
-    height: number,
-): WindVector | null {
-    const a = getWindAtHeight([above], height);
-    const b = getWindAtHeight([below], height);
-    if (!a || !b) {
-        return null;
-    }
-
-    const fraction = (height - below.height) / (above.height - below.height);
-    return {
-        east: b.east + fraction * (a.east - b.east),
-        north: b.north + fraction * (a.north - b.north),
-    };
-}
 
 /**
  * Integrate canopy drift from opening to a target height using interpolated wind vectors.
@@ -93,33 +43,12 @@ export function getCanopyDrift(
         return null;
     }
 
-    const path = [{ height: openingHeight, east: 0, north: 0 }];
-    let east = 0;
-    let north = 0;
-    for (let height = openingHeight; height > targetHeight;) {
-        // Split at reported levels so midpoint integration is exact for each
-        // linear section. Small steps also show the changing direction.
-        const boundary =
-            winds.find((wind) => wind.height < height)?.height ?? 0;
-
-        const nextHeight = Math.max(height - 25, boundary, targetHeight);
-        const wind = getCanopyWindAtHeight(winds, (height + nextHeight) / 2);
-        if (!wind) {
-            return null;
-        }
-
-        const seconds = (height - nextHeight) / descentRateMps;
-        east += wind.east * seconds;
-        north += wind.north * seconds;
-        if (!Number.isFinite(east) || !Number.isFinite(north)) {
-            return null;
-        }
-
-        path.push({ height: nextHeight, east, north });
-        height = nextHeight;
-    }
-
-    return path;
+    return integrateWindDrift(
+        winds,
+        openingHeight,
+        targetHeight,
+        descentRateMps,
+    );
 }
 
 /**

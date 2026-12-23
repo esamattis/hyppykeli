@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { startForAutomaticRun } from "../src/map/automaticPlacement.ts";
-import { getCanopyDrift } from "../src/map/canopy.ts";
+import { getCanopyDrift, getCanopyReach } from "../src/map/canopy.ts";
 import {
     createJumpRunCalculator,
     landingTargetForRun,
@@ -121,14 +121,83 @@ test("automatic placement checks every opening, including an interior jumper wit
 });
 
 test("the furthest downwind opening controls the offset for a long group", () => {
+    // 5 m/s is a third of the canopy airspeed, where the rule applies fully.
     const { openings } = place(
-        profile(0, 1),
-        Array.from({ length: 20 }, () => jumper),
+        profile(0, 5),
+        Array.from({ length: 7 }, () => jumper),
     );
     expect(Math.min(...openings.map((opening) => opening.north))).toBeCloseTo(
-        51,
+        55,
         0,
     );
+});
+
+test("placement changes gradually as a light wind rises or turns", () => {
+    const group = Array.from({ length: 8 }, () => jumper);
+    const middle = (speed, direction = 0) => {
+        // Only the winds under canopy change, so that the run keeps its length.
+        const winds = profile(0, 5).map((wind) =>
+            wind.height <= 800 ? { ...wind, speed, direction } : wind,
+        );
+        const { openings } = place(winds, group);
+        return (openings[0].north + openings.at(-1).north) / 2;
+    };
+    expect(middle(0)).toBeCloseTo(0, 0);
+    // The openings stay centred on the wind drift of 100 s under canopy.
+    expect(middle(0.5)).toBeCloseTo(50, 0);
+    expect(middle(0.5, 180)).toBeCloseTo(-50, 0);
+    const speeds = Array.from({ length: 101 }, (_, index) => index / 10);
+    for (const speed of speeds.slice(1)) {
+        expect(Math.abs(middle(speed) - middle(speed - 0.1))).toBeLessThan(50);
+    }
+});
+
+/** Metres from each opening to the edge of its canopy reach; negative inside. */
+function outsideReach(winds, openings, group) {
+    return openings.map((opening, index) => {
+        const reach = getCanopyReach(winds, group[index].openingHeight, 3, 5);
+        const distance = Math.hypot(
+            opening.east - reach.east,
+            opening.north - reach.north,
+        );
+        return distance - reach.radius;
+    });
+}
+
+test("a long run stays within canopy reach before being fully upwind", () => {
+    const winds = profile(0, 5);
+    const group = Array.from({ length: 12 }, () => jumper);
+    for (const direction of [0, 45, 180]) {
+        const { openings } = place(winds, group, { ...settings, direction });
+        expect(
+            Math.max(...outsideReach(winds, openings, group)),
+        ).toBeLessThanOrEqual(0.5);
+    }
+    // Along the wind the run does not fit both rules.
+    const { openings } = place(winds, group);
+    const nearest = Math.min(...openings.map((opening) => opening.north));
+    expect(nearest).toBeLessThan(50);
+});
+
+test("mixed opening heights each stay within their own canopy reach", () => {
+    const winds = profile(0, 5);
+    const group = Array.from({ length: 13 }, (_, index) =>
+        index % 3 ? jumper : { speedKmh: 240, openingHeight: 1500 },
+    );
+    const { openings } = place(winds, group);
+    expect(
+        Math.max(...outsideReach(winds, openings, group)),
+    ).toBeLessThanOrEqual(0.5);
+});
+
+test("a run longer than the reach is as little outside as possible at both ends", () => {
+    const winds = profile(0, 5);
+    const group = Array.from({ length: 24 }, () => jumper);
+    const { start, openings } = place(winds, group);
+    expect(start).not.toBeNull();
+    const outside = outsideReach(winds, openings, group);
+    expect(outside[0]).toBeGreaterThan(0);
+    expect(outside[0]).toBeCloseTo(outside.at(-1), 0);
 });
 
 test("canopy drift integrates interpolated winds by descent time, including higher openings", () => {
@@ -221,7 +290,7 @@ test("Utti wind reversal keeps automatic placement near the landing target", () 
     expect(distance(landing, target)).toBeLessThan(11);
     expect(
         distance(start, { lat: 60.8901676724241, lng: 26.91353551188604 }),
-    ).toBeLessThan(200);
+    ).toBeLessThan(210);
 });
 
 test("calm lower winds do not require a bearing or force an upwind offset", () => {

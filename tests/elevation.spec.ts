@@ -134,15 +134,18 @@ test("elevation adjusts freefall, exit wind and canopy heights", async ({
     expect(result.canopyHeights).toEqual([
         6800, 5300, 4000, 2800, 1300, 600, 0,
     ]);
-    // Each nearest-level region is integrated at 50 m/s.
+    // Integrate each linear section between levels at 50 m/s.
     expect(result.path.height).toBe(800);
-    expect(result.path.north).toBeCloseTo(-1668, 5);
-    expect(result.original.north).toBeCloseTo(-1532, 5);
+    expect(result.path.north).toBeCloseTo(
+        -(1200 * 36 + 1500 * 22.5 + 500 * 12.5) / 50,
+        5,
+    );
+    expect(result.original.north).toBeCloseTo(-(3200 * 24) / 50, 5);
     expect(result.exit.east).toBeCloseTo(0);
     expect(result.exit.north).toBe(-42);
     expect(result.canopyEnd.height).toBe(0);
     expect(result.canopyEnd.north).toBeCloseTo(-(600 * 5 + 200 * 9) / 5, 5);
-    expect(result.extended.at(-1).north).toBeCloseTo(-1668 - 42 / 50, 5);
+    expect(result.extended.at(-1).north).toBeCloseTo(-1664 - 42 / 50, 5);
     expect(result.invalid).toEqual([7000, 5500, 4200, 3000, 1500, 800, 110]);
 });
 
@@ -220,13 +223,10 @@ test("forecast heights drive map labels, wind calculations and unrestricted exit
     expect(result.heights).toEqual([
         6799.5, 5299.5, 4150.25, 2899.75, 1420, 770,
     ]);
-    expect(result.drift.north).toBeCloseTo(
-        -(475 * 41.5025 + 1365.125 * 28.9975 + 1064.875 * 14.2 + 295 * 7.7) /
-            50,
-        5,
-    );
+    // The wind grows linearly, 1 m/s per 100 m above the dropzone.
+    expect(result.drift.north).toBeCloseTo(-(3200 * 24) / 50, 5);
     expect(result.canopy.north).toBeCloseTo(-(800 * 4) / 5, 5);
-    expect(result.aircraft.ground.north).toBeCloseTo(50 - 41.5025, 5);
+    expect(result.aircraft.ground.north).toBeCloseTo(50 - 40, 5);
     const map = page.locator("#dropzone-map");
     await expect(page.locator("#title")).toContainText("201 m merenpinnasta");
     const selected = map.locator('.wind-level-choice[aria-pressed="true"]');
@@ -334,7 +334,7 @@ test("model terrain and missing forecast heights never fall back to nominal heig
         };
         OM_DATA.value = data;
         const aboveTerrain = getMapWindData();
-        // Forecast levels below opening remain available for nearest-height selection.
+        // Forecast levels below opening remain available for interpolation.
         OM_DATA.value = {
             ...data,
             elevation: 0,
@@ -425,7 +425,7 @@ test("drawn canopy paths join the opening and integrate elevation-adjusted wind 
             600: 4300,
             700: 3100,
             850: 1600,
-            925: 1100,
+            925: 1000,
             1000: 250,
         })) {
             hourly[`geopotential_height_${level}hPa`] = [height];
@@ -446,7 +446,7 @@ test("drawn canopy paths join the opening and integrate elevation-adjusted wind 
     const canopy = initial["parachute-drift-line"];
     expect(canopy[0].lat).toBeCloseTo(opening.lat, 10);
     expect(canopy[0].lng).toBeCloseTo(opening.lng, 10);
-    // Interpolate the 900/50 m levels, from 800 m to pattern entry at 300 m.
+    // Interpolate the 800/50 m levels, from 800 m to pattern entry at 300 m.
     const endpointError = (end, east, north) =>
         page.evaluate(
             async ({ opening, end, east, north }) => {
@@ -462,8 +462,8 @@ test("drawn canopy paths join the opening and integrate elevation-adjusted wind 
     expect(
         await endpointError(
             canopy.at(-1),
-            -(500 * (((4 * 100) / 850 + (4 * 600) / 850) / 2)) / 5,
-            -(500 * (((8 * 750) / 850 + (8 * 250) / 850) / 2)) / 5,
+            -(500 * ((4 * 500) / 750 / 2)) / 5,
+            -(500 * ((8 + (8 * 250) / 750) / 2)) / 5,
         ),
     ).toBeLessThan(1e-6);
 
@@ -475,7 +475,8 @@ test("drawn canopy paths join the opening and integrate elevation-adjusted wind 
         .poll(async () => (await geometry())["parachute-drift-line"])
         .not.toEqual(canopy);
     const adjusted = await geometry();
-    // Removing the below-DZ 1000 hPa level leaves a boundary at 400 m.
+    // The below-DZ 1000 hPa level is replaced by the ground wind, and only
+    // affects the canopy.
     expect(adjusted["freefall-drift-line"]).toEqual(freefall);
     expect(adjusted["parachute-drift-line"][0].lat).toBeCloseTo(
         opening.lat,
@@ -489,7 +490,7 @@ test("drawn canopy paths join the opening and integrate elevation-adjusted wind 
         await endpointError(
             adjusted["parachute-drift-line"].at(-1),
             0,
-            -(500 * ((8 + 2 + (6 * 300) / 800) / 2)) / 5,
+            -(100 * 8 + 400 * ((8 + 2 + (6 * 300) / 700) / 2)) / 5,
         ),
     ).toBeLessThan(1e-6);
 

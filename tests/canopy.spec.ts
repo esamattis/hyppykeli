@@ -1,9 +1,6 @@
 import { test, expect } from "@playwright/test";
-import {
-    getCanopyDrift,
-    getCanopyReach,
-    getCanopyWindAtHeight,
-} from "../src/map/canopy.ts";
+import { getCanopyDrift, getCanopyReach } from "../src/map/canopy.ts";
+import { getWindAtHeight } from "../src/map/freefall.ts";
 
 test("canopy descent integrates changing wind through opening and ground", () => {
     const winds = [
@@ -63,17 +60,17 @@ test("canopy winds interpolate components across north and opposing bearings", (
         { height: 100, speed: 10, direction: 350 },
         { height: 0, speed: 10, direction: 10 },
     ];
-    const middle = getCanopyWindAtHeight(acrossNorth, 50);
+    const middle = getWindAtHeight(acrossNorth, 50);
     expect(middle.east).toBeCloseTo(0, 10);
     expect(middle.north).toBeCloseTo(-10 * Math.cos(Math.PI / 18), 10);
     const opposing = [
         { height: 100, speed: 10, direction: 0 },
         { height: 0, speed: 10, direction: 180 },
     ];
-    expect(getCanopyWindAtHeight(opposing, 50).north).toBeCloseTo(0, 10);
-    expect(getCanopyWindAtHeight(opposing, 25).north).toBeCloseTo(5, 10);
-    expect(getCanopyWindAtHeight(opposing, 100).north).toBe(-10);
-    expect(getCanopyWindAtHeight(opposing, 200).north).toBe(-10);
+    expect(getWindAtHeight(opposing, 50).north).toBeCloseTo(0, 10);
+    expect(getWindAtHeight(opposing, 25).north).toBeCloseTo(5, 10);
+    expect(getWindAtHeight(opposing, 100).north).toBe(-10);
+    expect(getWindAtHeight(opposing, 200).north).toBe(-10);
 });
 
 test("missing bracketing data cannot be hidden by a closer valid reading", () => {

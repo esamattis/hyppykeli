@@ -1,5 +1,10 @@
 import { getFreefallDrift, getWindLevelsInRange } from "#app/map/freefall.ts";
 import { getJumpRunExitHeight } from "#app/map/mapState.ts";
+import {
+    interpolateWind,
+    toWindReading,
+    toWindVector,
+} from "#app/map/windVector.ts";
 import { MANUAL_UPPER_WINDS } from "#app/manual/overrides.ts";
 import { DROPZONE_ELEVATION } from "#app/state/query.ts";
 import {
@@ -21,7 +26,6 @@ import {
 import { hasValidAverageWindData } from "#app/weather/calculations.ts";
 
 import { WIND_LEVELS } from "#app/weather/windLevels.ts";
-import { normalizeDegrees, toDegrees } from "#app/shared/angles.ts";
 import type {
     OpenMeteoPressureLevel,
     WeatherData,
@@ -33,14 +37,21 @@ import type {
     SelectableMapWindLevel,
 } from "#app/map/types.ts";
 
-const MAX_GROUND_WIND_AGE_MS = 60 * 60 * 1000;
+const HOUR_MS = 60 * 60 * 1000;
+const MAX_GROUND_WIND_AGE_MS = HOUR_MS;
+
+/**
+ * Forecast winds change in steps this long. Every change moves the automatic
+ * jump run and fits the map to it, so do not follow the clock more closely.
+ */
+const FORECAST_STEP_MS = 10 * 60 * 1000;
 
 export function getMapWindData(
     now: number = Date.now(),
     useManual: boolean = true,
 ) {
     const data = OM_DATA.value;
-    const index = findForecastIndex(data, now);
+    const { index, fraction } = findForecastTime(data, now);
     const time = index >= 0 ? data?.hourly.time[index] : undefined;
     const ground = selectGroundWind(now);
     const overrides = useManual ? MANUAL_UPPER_WINDS.value : undefined;
@@ -48,6 +59,7 @@ export function getMapWindData(
     const forecast: HourlyForecast = {
         data,
         index,
+        fraction,
         elevation: DROPZONE_ELEVATION.value,
     };
 
@@ -95,14 +107,21 @@ export function getMapWindData(
     };
 }
 
-/** Index of the forecast hour containing the given time, or -1. */
-function findForecastIndex(data: OpenMeteoWeatherData | null, now: number) {
-    return (
-        data?.hourly.time.findIndex((time) => {
-            const start = forecastTime(time, data.utc_offset_seconds).getTime();
-            return start <= now && now < start + 60 * 60 * 1000;
-        }) ?? -1
-    );
+/**
+ * The forecast hour containing the given time, or index -1, and how far the
+ * time is towards the next hour, from 0 to 1.
+ */
+function findForecastTime(data: OpenMeteoWeatherData | null, now: number) {
+    for (const [index, time] of (data?.hourly.time ?? []).entries()) {
+        const start = forecastTime(time, data?.utc_offset_seconds ?? 0);
+        const elapsed = now - start.getTime();
+        if (elapsed >= 0 && elapsed < HOUR_MS) {
+            const steps = Math.floor(elapsed / FORECAST_STEP_MS);
+            return { index, fraction: (steps * FORECAST_STEP_MS) / HOUR_MS };
+        }
+    }
+
+    return { index: -1, fraction: 0 };
 }
 
 function isUsableGroundWind(weather: WeatherData | undefined, now: number) {
@@ -146,7 +165,93 @@ function selectGroundWind(now: number) {
 interface HourlyForecast {
     data: OpenMeteoWeatherData | null;
     index: number;
+    /** Position between this hour and the next one, from 0 to 1. */
+    fraction: number;
     elevation: number;
+}
+
+interface ForecastLevel {
+    altitude: number | null;
+    speed: number | null;
+    direction: number | null;
+}
+
+/** A pressure level at one forecast hour; altitude is above sea level. */
+function readForecastHour(
+    data: OpenMeteoWeatherData | null,
+    level: OpenMeteoPressureLevel,
+    index: number,
+): ForecastLevel {
+    const hourly = data?.hourly;
+
+    return {
+        altitude: hourly?.[`geopotential_height_${level}hPa`]?.[index] ?? null,
+        speed: hourly?.[`windspeed_${level}hPa`]?.[index] ?? null,
+        direction: hourly?.[`winddirection_${level}hPa`]?.[index] ?? null,
+    };
+}
+
+/**
+ * A pressure level interpolated between two forecast hours. Values missing
+ * from the next hour stay as they are in the current one.
+ */
+function readForecastLevel(
+    level: OpenMeteoPressureLevel,
+    { data, index, fraction }: HourlyForecast,
+): ForecastLevel {
+    const current = readForecastHour(data, level, index);
+    if (fraction === 0) {
+        return current;
+    }
+
+    const next = readForecastHour(data, level, index + 1);
+
+    return {
+        altitude: interpolateAltitude(
+            current.altitude,
+            next.altitude,
+            fraction,
+        ),
+        ...interpolateReading(current, next, fraction),
+    };
+}
+
+function interpolateAltitude(
+    current: number | null,
+    next: number | null,
+    fraction: number,
+) {
+    if (current === null || next === null) {
+        return current;
+    }
+
+    return roundTo(current + fraction * (next - current), 1);
+}
+
+function interpolateReading(
+    current: ForecastLevel,
+    next: ForecastLevel,
+    fraction: number,
+) {
+    const from = toWindVector(current);
+    const to = toWindVector(next);
+    if (!from || !to) {
+        return { speed: current.speed, direction: current.direction };
+    }
+
+    const { speed, direction } = toWindReading(
+        interpolateWind(from, to, fraction),
+    );
+
+    return {
+        speed: roundTo(speed, 2),
+        direction: direction === null ? null : roundTo(direction, 1) % 360,
+    };
+}
+
+/** Finer than the forecast itself; keeps shared manual winds short. */
+function roundTo(value: number, decimals: number) {
+    return Number(value.toFixed(decimals));
 }
 
 /**
@@ -156,25 +261,16 @@ interface HourlyForecast {
 function readPressureLevel(
     level: OpenMeteoPressureLevel,
     override: ManualUpperWindInput | undefined,
-    { data, index, elevation }: HourlyForecast,
+    forecast: HourlyForecast,
 ): { input: ManualUpperWindInput; wind?: MapAltitudeWindLevel } {
+    const { data, elevation } = forecast;
     const enteredHeight = override?.height;
-    const forecastAltitude =
-        index >= 0
-            ? data?.hourly[`geopotential_height_${level}hPa`]?.[index]
-            : undefined;
+    const forecastLevel = readForecastLevel(level, forecast);
+    const forecastAltitude = forecastLevel.altitude;
 
     const height = levelHeight(enteredHeight, forecastAltitude, elevation);
-    const speed = levelValue(
-        override?.speed,
-        data?.hourly[`windspeed_${level}hPa`],
-        index,
-    );
-    const direction = levelValue(
-        override?.direction,
-        data?.hourly[`winddirection_${level}hPa`],
-        index,
-    );
+    const speed = levelValue(override?.speed, forecastLevel.speed);
+    const direction = levelValue(override?.direction, forecastLevel.direction);
 
     const terrain = Math.max(elevation, getModelTerrainElevation(data));
     const belowTerrain = !enteredHeight && (forecastAltitude ?? 0) < terrain;
@@ -212,30 +308,19 @@ function readPressureLevel(
 /** Metres above the dropzone, or NaN when unknown. */
 function levelHeight(
     enteredHeight: string | undefined,
-    forecastAltitude: number | null | undefined,
+    forecastAltitude: number | null,
     elevation: number,
 ) {
     if (enteredHeight) {
         return Number(enteredHeight);
     }
 
-    return typeof forecastAltitude === "number" &&
-        Number.isFinite(forecastAltitude)
-        ? forecastAltitude - elevation
-        : NaN;
+    return forecastAltitude === null ? NaN : forecastAltitude - elevation;
 }
 
 /** A manually entered value, or else the forecast value. */
-function levelValue(
-    entered: string | undefined,
-    series: Array<number | null> | undefined,
-    index: number,
-) {
-    if (entered) {
-        return Number(entered);
-    }
-
-    return index >= 0 ? (series?.[index] ?? null) : null;
+function levelValue(entered: string | undefined, forecast: number | null) {
+    return entered ? Number(entered) : forecast;
 }
 
 function describeAltitude(
@@ -308,13 +393,8 @@ function averageWindBetween(
     }
 
     const seconds = (top - bottom) / descentSpeed;
-    const east = drift.east / seconds;
-    const north = drift.north / seconds;
-    const speed = Math.hypot(east, north);
-    const direction =
-        speed > 1e-10
-            ? normalizeDegrees(toDegrees(Math.atan2(-east, -north)))
-            : null;
-
-    return { speed, direction };
+    return toWindReading({
+        east: drift.east / seconds,
+        north: drift.north / seconds,
+    });
 }

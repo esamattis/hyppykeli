@@ -364,7 +364,7 @@ export const finnish = {
         "Tarkastele tuulia eri korkeuksilla, lisää hyppääjiä ja säädä lennon sekä vapaapudotuksen asetuksia. Siirrä ja kierrä hyppylinjaa käsin tai sijoita se automaattisesti laskeutumiskohteen suhteen ja pidä se ajan tasalla tuulten muuttuessa.",
     "map.accuracyHelpTitle": "Tarkkuus",
     "map.accuracyHelp":
-        "Arviot ovat suuntaa antavia ja perustuvat ennusteisiin tai syötettyihin tuuliin. Todellinen tuuli, ajautuminen ja varjon suorituskyky voivat poiketa niistä. Kantamaympyrät käyttävät yksinkertaistettua liitomallia; ohuet viivat ja automaattinen sijoitus huomioivat vain tuuliajautumisen. Automaattinen sijoitus ei takaa laskeutumisalueelle pääsyä. Varmista vallitsevat olosuhteet lentäjältä ja hyppypaikalta; älä tee hyppypäätöksiä pelkän kartan perusteella.",
+        "Arviot ovat suuntaa antavia ja perustuvat ennusteisiin tai syötettyihin tuuliin. Todellinen tuuli, ajautuminen ja varjon suorituskyky voivat poiketa niistä. Kantamaympyrät käyttävät yksinkertaistettua liitomallia; ohuet viivat huomioivat vain tuuliajautumisen. Automaattinen sijoitus asettaa avaukset laskeutumispisteen tuulenpuolelle ja, jos hyppylinja on riittävän lyhyt, varjon kantaman sisään, mutta ei takaa laskeutumisalueelle pääsyä. Varmista vallitsevat olosuhteet lentäjältä ja hyppypaikalta; älä tee hyppypäätöksiä pelkän kartan perusteella.",
     "map.automaticUpdate": "Päivitä automaattisesti",
     "map.confirmJumpRunPosition": "Avaus",
     "map.centerJumpRunPosition": "Hyppylinja",
@@ -448,7 +448,7 @@ export const finnish = {
     "settings.elevationHelp":
         "Hyppypaikan korkeus merenpinnasta. Käytetään tuulilaskelmien ja Open-Meteon pilvikorkeuksien korjaamiseen. Ennusteen tuulikorkeudet mitataan merenpinnasta; vähentämällä niistä tämä korkeus saadaan korkeudet hyppypaikan maanpinnasta vapaapudotuksen, lentokoneen tuulikorjauksen ja varjon tuuliajautumisen laskentaan.",
     "settings.altitudeReferenceHelp":
-        "Uloshyppy- ja avauskorkeudet mitataan hyppypaikan maanpinnasta. Vapaapudotus, lentokoneen tuulikorjaus ja varjon varassa tapahtuva ajautuminen lasketaan ennusteen geopotentiaalikorkeuksista, joista vähennetään asetettu hyppypaikan korkeus merenpinnasta. Käsin syötetyillä tuulilla käytetään kiinteitä korkeuksia merenpinnasta samalla korjauksella. Korkeudet pyöristetään vain näytettäessä; ympäröivää maastoa ei mallinneta.",
+        "Uloshyppy- ja avauskorkeudet mitataan hyppypaikan maanpinnasta. Vapaapudotus, lentokoneen tuulikorjaus ja varjon varassa tapahtuva ajautuminen lasketaan ennusteen geopotentiaalikorkeuksista, joista vähennetään asetettu hyppypaikan korkeus merenpinnasta. Käsin syötetyillä tuulilla käytetään syötettyjä korkeuksia hyppypaikan maanpinnasta. Korkeudet pyöristetään vain näytettäessä; ympäröivää maastoa ei mallinneta.",
     "settings.freefallSpeedHelp":
         "Vapaapudotusarviossa käytettävä pystysuuntainen rajanopeus. Laskennan pystynopeus alkaa nollasta, ja arvio huomioi lentokoneelta perityn etenemisnopeuden. Tuulen muutokset vaikuttavat hyppääjään vähitellen. Esivalinnat asettavat vain tämän nopeuden; ne eivät mallinna vaakasuuntaista liukumista tai liitopuvun liitoa.",
     "settings.nextJumperHelp":
@@ -481,7 +481,7 @@ export const finnish = {
     "settings.canopyGlideRatio": "Varjon liitoluku (:1)",
     "settings.canopyGlideRatioTooltip": "Määrittää kantamaympyrän koon.",
     "settings.canopyGlideRatioHelp":
-        "Vaakasuuntainen matka tyynessä jokaista vajottua metriä kohti: 3 tarkoittaa liitolukua 3:1. Arvo on yhteinen kaikille hyppääjille ja sitä käytetään varjon kantamaympyröissä, joissa laskukierrokseen varataan 300 m. Ympyrän säde on liitoluku kerrottuna avauskorkeuden ja 300 metrin erotuksella. Suurempi liitoluku kasvattaa ympyröitä. Liitoluvun ja vajoamisnopeuden tulee kuvata samaa varjon lentotilaa.",
+        "Vaakasuuntainen matka tyynessä jokaista vajottua metriä kohti: 3 tarkoittaa liitolukua 3:1. Arvo on yhteinen kaikille hyppääjille ja sitä käytetään varjon kantamaympyröissä ja hyppylinjan automaattisessa sijoituksessa, joissa laskukierrokseen varataan 300 m. Ympyrän säde on liitoluku kerrottuna avauskorkeuden ja 300 metrin erotuksella. Suurempi liitoluku kasvattaa ympyröitä. Liitoluvun ja vajoamisnopeuden tulee kuvata samaa varjon lentotilaa.",
     "settings.canopyDescentRate": "Varjon vajoamisnopeus (m/s)",
     "settings.canopyDescentRateTooltip":
         "Määrittää varjon ajautumisen ja ympyrän siirtymän, ei kokoa.",
@@ -508,7 +508,7 @@ export const finnish = {
     "settings.exitExplanation":
         "Uloshyppykorkeus on yhteinen kaikille hyppääjille. Sen on oltava jokaisen olemassa olevan hyppääjän avauskorkeutta sekä lisättävälle hyppääjälle asetettua avauskorkeutta ylempänä. Korkeampi uloshyppy antaa yleensä enemmän aikaa vapaapudotusajautumiselle. Uloshyppykorkeuden tuuli vaikuttaa lentokoneen tuulikorjaukseen ja maanopeuteen hyppylinjalla.",
     "settings.profileRange":
-        "Avauskorkeuden on oltava vähintään 800 m hyppypaikan maanpinnasta ja uloshyppykorkeuden alapuolella. Laskenta käyttää korkeudeltaan lähintä tuulitasoa myös saatavilla olevan tuuliprofiilin ylä- ja alapuolella.",
+        "Avauskorkeuden on oltava vähintään 800 m hyppypaikan maanpinnasta ja uloshyppykorkeuden alapuolella. Tuulet interpoloidaan korkeustasojen välillä. Saatavilla olevan tuuliprofiilin ylä- ja alapuolella käytetään lähintä tasoa.",
     "settings.openingRange":
         "Korkeus, johon ennustettu vapaapudotusreitti päättyy. Sen on oltava vähintään 800 m ja uloshyppykorkeutta alempana. Matalampi avaus antaa yleensä enemmän aikaa vapaapudotusajautumiselle.",
     "highWinds.title": "ECMWF Ylätuuliennusteet",
@@ -517,7 +517,7 @@ export const finnish = {
     "highWinds.helpLevels":
         "Arvot tulevat painepinnoilta 1 000, 925, 850, 700, 600, 500 ja 400 hPa. Rivien korkeudet ovat nykyisen tai ensimmäisen saatavilla olevan jakson korkeuksia merenpinnasta, pyöristettyinä 500 metriin. Rivien ja solujen työkaluvihjeet näyttävät korkeudet metrin tarkkuudella; muiden jaksojen korkeudet voivat poiketa näistä.",
     "highWinds.helpPeriods":
-        "Kooste näyttää kolmen tunnin jaksot. Meneillään oleva jakso käyttää nykyisen tunnin ennustetta, ja muut jaksot ovat kolmen tuntiennusteen keskiarvoja. Tarkat tiedot näyttävät jokaisen tunnin erikseen. Tiedot haetaan kullekin sijainnille enintään kerran tunnissa ja säilytetään selaimen välimuistissa.",
+        "Kooste näyttää kolmen tunnin jaksot. Meneillään oleva jakso käyttää nykyisen tunnin ennustetta, ja muut jaksot ovat kolmen tuntiennusteen keskiarvoja. Tarkat tiedot näyttävät jokaisen tunnin erikseen. Kartta interpoloi tuulet tuntiennusteiden välillä. Tiedot haetaan kullekin sijainnille enintään kerran tunnissa ja säilytetään selaimen välimuistissa.",
     "highWinds.showSummary": "Näytä kooste",
     "highWinds.showDetails": "Näytä tarkat tiedot",
     "footer.airfieldElevation": "Lentokentän korkeus meren pinnasta",

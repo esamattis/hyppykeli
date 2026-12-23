@@ -362,7 +362,7 @@ export const english = {
         "Explore winds at different heights, add jumpers, and adjust flight and freefall settings. Position and rotate the run manually, or place it automatically relative to a landing target and keep it updated as winds change.",
     "map.accuracyHelpTitle": "Accuracy",
     "map.accuracyHelp":
-        "These are rough planning estimates based on forecasts or entered winds. Actual winds, drift, and canopy performance may differ. Reach circles use a simplified glide model; thin paths and automatic placement use wind drift only. Automatic placement does not guarantee reaching the landing area. Check current conditions with the pilot and dropzone; do not base jump decisions on this map alone.",
+        "These are rough planning estimates based on forecasts or entered winds. Actual winds, drift, and canopy performance may differ. Reach circles use a simplified glide model; thin paths use wind drift only. Automatic placement places openings upwind of the landing point and, when the run is short enough, within canopy reach of it, but does not guarantee reaching the landing area. Check current conditions with the pilot and dropzone; do not base jump decisions on this map alone.",
     "map.automaticUpdate": "Update automatically",
     "map.confirmJumpRunPosition": "Opening",
     "map.centerJumpRunPosition": "Jump run",
@@ -447,7 +447,7 @@ export const english = {
     "settings.elevationHelp":
         "Dropzone height above sea level. Used to adjust wind calculations and Open-Meteo cloud heights. Forecast wind heights are measured above sea level; subtracting this elevation gives heights above the dropzone for freefall, aircraft wind correction, and canopy drift.",
     "settings.altitudeReferenceHelp":
-        "Exit and opening altitudes are heights above the dropzone. Freefall, aircraft wind correction, and canopy drift use forecast geopotential heights minus the configured dropzone elevation. Manual winds use their fixed sea-level heights minus the same elevation. Heights are rounded only for display; surrounding terrain is not modelled.",
+        "Exit and opening altitudes are heights above the dropzone. Freefall, aircraft wind correction, and canopy drift use forecast geopotential heights minus the configured dropzone elevation. Manual winds use the entered heights above the dropzone. Heights are rounded only for display; surrounding terrain is not modelled.",
     "settings.freefallSpeedHelp":
         "The vertical terminal speed used in the freefall estimate. The calculation starts with zero vertical speed and includes forward movement inherited from the aircraft. Wind changes affect the jumper gradually. Presets set only this speed; they do not model horizontal tracking or wingsuit glide.",
     "settings.nextJumperHelp":
@@ -480,7 +480,7 @@ export const english = {
     "settings.canopyGlideRatio": "Canopy glide ratio (:1)",
     "settings.canopyGlideRatioTooltip": "Sets reach circle size.",
     "settings.canopyGlideRatioHelp":
-        "Still-air horizontal distance per metre descended: 3 means 3:1. Shared by all jumpers and used for canopy reach circles, reserving 300 m for the landing pattern. Circle radius is (opening height − 300 m) × glide ratio. A higher ratio makes the circles larger. Glide ratio and descent rate should describe the same canopy flight mode.",
+        "Still-air horizontal distance per metre descended: 3 means 3:1. Shared by all jumpers and used for canopy reach circles and automatic jump run placement, reserving 300 m for the landing pattern. Circle radius is (opening height − 300 m) × glide ratio. A higher ratio makes the circles larger. Glide ratio and descent rate should describe the same canopy flight mode.",
     "settings.canopyDescentRate": "Canopy descent rate (m/s)",
     "settings.canopyDescentRateTooltip":
         "Sets canopy drift and circle offset, not size.",
@@ -506,7 +506,7 @@ export const english = {
     "settings.exitExplanation":
         "The exit altitude is shared by all jumpers. It must be above every existing jumper’s opening altitude and the opening altitude set for the next jumper. Higher exits generally give more time for freefall drift. Wind at exit altitude affects aircraft wind correction and ground speed along the jump run.",
     "settings.profileRange":
-        "Opening must be at least 800 m above the dropzone and below exit. Calculations use the nearest wind level by altitude, including above or below the available wind profile.",
+        "Opening must be at least 800 m above the dropzone and below exit. Winds are interpolated between altitude levels. Above or below the available wind profile, the closest level is used.",
     "settings.openingRange":
         "Altitude where the predicted freefall path ends. It must be at least 800 m and below exit altitude. Lower openings generally allow more time for freefall drift.",
     "highWinds.title": "ECMWF upper-wind forecasts",
@@ -515,7 +515,7 @@ export const english = {
     "highWinds.helpLevels":
         "The values come from the 1,000, 925, 850, 700, 600, 500, and 400 hPa pressure levels. Row heights use the current period, or the first available period, above sea level and are rounded to 500 m. Row and cell tooltips show heights to the nearest metre; other periods may have different heights.",
     "highWinds.helpPeriods":
-        "The summary shows three-hour periods. The current period uses the forecast for the current hour; other periods average three hourly forecasts. Details shows every hour separately. Data for each location is fetched at most once per hour and cached in the browser.",
+        "The summary shows three-hour periods. The current period uses the forecast for the current hour; other periods average three hourly forecasts. Details shows every hour separately. The map interpolates between hourly forecasts. Data for each location is fetched at most once per hour and cached in the browser.",
     "highWinds.showSummary": "Show summary",
     "highWinds.showDetails": "Show details",
     "footer.airfieldElevation": "Airfield elevation above sea level",

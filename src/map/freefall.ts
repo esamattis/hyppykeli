@@ -6,6 +6,7 @@ import type {
     JumpRunVelocity,
 } from "#app/map/types.ts";
 import type { LatLngLiteral } from "leaflet";
+import { interpolateWind, toWindVector } from "#app/map/windVector.ts";
 import { toDegrees, toRadians } from "#app/shared/angles.ts";
 
 interface FreefallMotion extends FreefallDriftPoint {
@@ -22,6 +23,9 @@ export const EARTH_RADIUS_METRES = 6371000;
 export const FREEFALL_EXIT = 4000;
 export const FREEFALL_OPENING = 800;
 export const FREEFALL_SPEED = 180 / 3.6;
+
+/** Short enough to draw a wind that turns with altitude as a smooth curve. */
+const DRIFT_STEP_METRES = 25;
 
 /**
  * Estimate wind-only drift at constant descent speed, or simulate a jump exit
@@ -71,68 +75,58 @@ export function getFreefallDrift(
         );
     }
 
-    return getConstantSpeedDrift(winds, exitHeight, fallSpeed, openingHeight);
+    return integrateWindDrift(winds, exitHeight, openingHeight, fallSpeed);
 }
 
-/**
- * Validate every level whose nearest-height region intersects the descent.
- * Keep the full profile so unused neighbours still define its boundaries.
- */
+/** Whether every level that affects the descent has a usable wind. */
 function hasWindForDescent(
     winds: WindAtHeight[],
     exitHeight: number,
     openingHeight: number,
 ) {
-    return winds.every((wind, index) => {
-        const { top, bottom } = getLevelRegion(winds, index, wind);
-        const isUsed = top >= openingHeight && bottom <= exitHeight;
-        if (!isUsed) {
-            return true;
-        }
-
-        const height = Math.min(
-            exitHeight,
-            Math.max(openingHeight, wind.height),
-        );
-        return getWindAtHeight(winds, height) !== null;
-    });
+    return getWindLevelsInRange(winds, openingHeight, exitHeight).every(
+        (wind) => toWindVector(wind) !== null,
+    );
 }
 
-/** Altitude range where the level is the nearest one. */
-function getLevelRegion(
+/**
+ * Integrate wind drift over a descent at constant vertical speed.
+ * Offsets are metres east/north of the starting position.
+ * @param winds Descending altitude order.
+ * @returns null if a needed wind is missing.
+ */
+export function integrateWindDrift(
     winds: WindAtHeight[],
-    index: number,
-    wind: WindAtHeight,
-) {
-    const above = winds[index - 1];
-    const below = winds[index + 1];
-    return {
-        top: above ? (above.height + wind.height) / 2 : Infinity,
-        bottom: below ? (below.height + wind.height) / 2 : -Infinity,
-    };
-}
-
-/** Integrate wind drift over a descent at constant vertical speed. */
-function getConstantSpeedDrift(
-    winds: WindAtHeight[],
-    exitHeight: number,
-    fallSpeed: number,
-    openingHeight: number,
+    fromHeight: number,
+    toHeight: number,
+    descentRateMps: number,
 ): FreefallDriftPoint[] | null {
-    const path = [{ height: exitHeight, east: 0, north: 0 }];
+    const path = [{ height: fromHeight, east: 0, north: 0 }];
     let east = 0;
     let north = 0;
-    for (let height = exitHeight; height > openingHeight;) {
-        const boundary = getNextWindBoundary(winds, height);
-        const nextHeight = Math.max(height - 100, boundary, openingHeight);
+    for (let height = fromHeight; height > toHeight;) {
+        // Split at reported levels so midpoint integration is exact for each
+        // linear section.
+        const nextLevel =
+            winds.find((wind) => wind.height < height)?.height ?? 0;
+
+        const nextHeight = Math.max(
+            height - DRIFT_STEP_METRES,
+            nextLevel,
+            toHeight,
+        );
         const wind = getWindAtHeight(winds, (height + nextHeight) / 2);
         if (!wind) {
             return null;
         }
 
-        const seconds = (height - nextHeight) / fallSpeed;
+        const seconds = (height - nextHeight) / descentRateMps;
         east += wind.east * seconds;
         north += wind.north * seconds;
+        if (!Number.isFinite(east) || !Number.isFinite(north)) {
+            return null;
+        }
+
         path.push({ height: nextHeight, east, north });
         height = nextHeight;
     }
@@ -332,9 +326,8 @@ function hasDescendingWindHeights(winds: WindAtHeight[]) {
 }
 
 /**
- * Levels selected anywhere in an altitude range by the nearest-height rule.
- * Keep the complete profile when calculating drift: excluded neighbours still
- * define the boundaries of the selected levels.
+ * Levels that affect the wind somewhere in an altitude range, including the
+ * ones just outside it that the wind is interpolated towards.
  * @param winds Descending altitude order.
  */
 export function getWindLevelsInRange(
@@ -346,37 +339,19 @@ export function getWindLevelsInRange(
         return [];
     }
 
-    return winds.filter((wind, index) => {
-        const { top, bottom } = getLevelRegion(winds, index, wind);
-        return top > bottomHeight && bottom <= topHeight;
+    // A level affects the heights between its neighbours.
+    return winds.filter((_, index) => {
+        const above = winds[index - 1]?.height ?? Infinity;
+        const below = winds[index + 1]?.height ?? -Infinity;
+        return above > bottomHeight && below < topHeight;
     });
 }
 
 /**
- * Next height where the nearest wind level changes during descent.
- * @param winds Descending altitude order.
- */
-export function getNextWindBoundary(winds: WindAtHeight[], height: number) {
-    for (let index = 1; index < winds.length; index++) {
-        const above = winds[index - 1];
-        const below = winds[index];
-        if (!above || !below) {
-            continue;
-        }
-
-        const boundary = (above.height + below.height) / 2;
-        if (boundary < height) {
-            return boundary;
-        }
-    }
-
-    return 0;
-}
-
-/**
- * Use the closest level by altitude, including outside the available range.
- * Equal distances select the higher level; wind direction never affects selection.
+ * Linearly interpolate east/north components, preserving each reported wind.
+ * Outside the profile, hold the closest endpoint wind constant.
  * @param winds Descending altitude order; speeds in m/s.
+ * @returns null if a level needed at this height has no usable wind.
  */
 export function getWindAtHeight(
     winds: WindAtHeight[],
@@ -386,28 +361,26 @@ export function getWindAtHeight(
         return null;
     }
 
-    // Use the same midpoint boundaries as integration. Subtracting distances
-    // separately can round a decimal-height tie toward the lower level.
-    const wind = winds.find((candidate, index) => {
-        const below = winds[index + 1];
-        return !below || height >= (candidate.height + below.height) / 2;
-    });
-    if (!wind) {
+    const belowIndex = winds.findIndex((wind) => wind.height <= height);
+    const below = winds[belowIndex];
+    if (!below) {
+        const lowest = winds.at(-1);
+        return lowest ? toWindVector(lowest) : null;
+    }
+
+    const lower = toWindVector(below);
+    const above = winds[belowIndex - 1];
+    if (!above || height === below.height) {
+        return lower;
+    }
+
+    const upper = toWindVector(above);
+    if (!lower || !upper) {
         return null;
     }
 
-    const { speed, direction } = wind;
-    const hasSpeed = speed !== null && Number.isFinite(speed) && speed >= 0;
-    const hasDirection = direction !== null && Number.isFinite(direction);
-    if (!hasSpeed || !hasDirection) {
-        return null;
-    }
-
-    const radians = toRadians(direction);
-    return {
-        east: -Math.sin(radians) * speed,
-        north: -Math.cos(radians) * speed,
-    };
+    const fraction = (height - below.height) / (above.height - below.height);
+    return interpolateWind(lower, upper, fraction);
 }
 
 /**

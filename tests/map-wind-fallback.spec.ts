@@ -132,3 +132,86 @@ test("ground wind fallbacks preserve freshness, source priority, and automatic p
     expect(results[8].placed).toBe(false);
     expect(results[8].endpoint).toBeNull();
 });
+
+test("upper winds are interpolated between forecast hours in ten-minute steps", async ({
+    page,
+}) => {
+    await page.route("**/wind-test", (route) =>
+        route.fulfill({ contentType: "text/html", body: "<!doctype html>" }),
+    );
+    await page.goto("/wind-test");
+    const result = await page.evaluate(async () => {
+        const { QUERY_PARAMS } = await import("/src/state/query.ts");
+        const { OM_DATA } = await import("/src/weather/state.ts");
+        const { getMapWindData } = await import("/src/map/windData.ts");
+        QUERY_PARAMS.value = { elevation: "100" };
+        const hourly: any = {
+            time: ["2026-06-01T12:00", "2026-06-01T13:00"],
+        };
+        for (const [level, height] of Object.entries({
+            400: 7100,
+            500: 5600,
+            600: 4300,
+            700: 3100,
+            850: 1600,
+            925: 900,
+            1000: 210,
+        })) {
+            // Heights rise by 60 m, and the wind turns from 350° to 10°.
+            hourly[`geopotential_height_${level}hPa`] = [height, height + 60];
+            hourly[`windspeed_${level}hPa`] = [10, 10];
+            hourly[`winddirection_${level}hPa`] = [350, 10];
+        }
+        hourly.windspeed_700hPa = [10, null];
+        const forecast: any = { utc_offset_seconds: 0, elevation: 0, hourly };
+        OM_DATA.value = forecast;
+        const read = (time: string) => {
+            const { freefallWinds, upperWindInputs } = getMapWindData(
+                Date.parse(`2026-06-01T${time}Z`),
+            );
+            const pick = ({ height, speed, direction }) => ({
+                height,
+                speed,
+                direction,
+            });
+            return {
+                level: freefallWinds[2] && pick(freefallWinds[2]),
+                partial: freefallWinds[3] && pick(freefallWinds[3]),
+                input: pick(upperWindInputs[2]),
+            };
+        };
+        return {
+            start: read("12:00:00"),
+            withinStep: read("12:09:59"),
+            half: read("12:30:00"),
+            sameStep: read("12:39:59"),
+            lastHour: read("13:30:00"),
+            outside: read("14:00:00"),
+        };
+    });
+    const start = { height: 4200, speed: 10, direction: 350 };
+    expect(result.start.level).toEqual(start);
+    expect(result.withinStep.level).toEqual(start);
+    // Vectors either side of north average to north, a little weaker.
+    const half = { height: 4230, speed: 9.85, direction: 0 };
+    expect(result.half.level).toEqual(half);
+    expect(result.half.input).toEqual({
+        height: "4230",
+        speed: "9.85",
+        direction: "0",
+    });
+    expect(result.sameStep).toEqual(result.half);
+    // A value missing from the next hour keeps the current one.
+    expect(result.half.partial).toEqual({
+        height: 3030,
+        speed: 10,
+        direction: 350,
+    });
+    // The last hour has nothing to interpolate towards.
+    expect(result.lastHour.level).toEqual({
+        height: 4260,
+        speed: 10,
+        direction: 10,
+    });
+    expect(result.outside.level?.speed ?? null).toBeNull();
+});
