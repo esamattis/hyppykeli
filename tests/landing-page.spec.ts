@@ -122,6 +122,36 @@ test("clear buttons are named in the selected language", async ({ page }) => {
     }
 });
 
+test("the language can be changed and is remembered", async ({ page }) => {
+    await page.goto("/?no_redirect");
+    await expect(
+        page.getByRole("button", { name: "Suomi", exact: true }),
+    ).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByRole("button", { name: "Englanti", exact: true }).click();
+
+    const english = page.getByRole("button", { name: "English", exact: true });
+    await expect(english).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await expect(page.locator(".Introduction[lang=en]")).toBeVisible();
+    await expect(page.locator(".Introduction[lang=fi]")).toBeHidden();
+
+    await page.reload();
+    await expect(english).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("the header fits on a narrow phone", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto("/?no_redirect");
+
+    const title = await page.locator("h1").boundingBox();
+    const toggle = await page.locator(".theme-toggle").boundingBox();
+    const panel = await page.locator(".LandingPage").boundingBox();
+    expect(toggle.x + toggle.width).toBeLessThanOrEqual(panel.x + panel.width);
+    expect(toggle.y).toBeLessThan(title.y + title.height);
+});
+
 test("creating a DZ omits empty query parameters", async ({ page }) => {
     await page.goto("/?no_redirect");
 

@@ -137,21 +137,6 @@
             background: transparent;
         }
 
-        .language-buttons {
-            display: flex;
-            gap: var(--spacing-2);
-        }
-
-        .language-buttons button {
-            flex: 1;
-        }
-
-        .language-buttons button[aria-pressed="true"] {
-            background: var(--color-primary);
-            border-color: var(--color-primary);
-            color: var(--color-surface);
-        }
-
         .menu-footer {
             display: grid;
             grid-template-columns: repeat(2, minmax(0, 1fr));

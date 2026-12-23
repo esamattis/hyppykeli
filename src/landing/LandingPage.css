@@ -12,9 +12,15 @@
         }
         .landing-header {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
             gap: var(--spacing-3);
+        }
+        .landing-controls {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-2);
         }
         p {
             line-height: 1.5;
@@ -23,6 +29,12 @@
             :scope {
                 margin: var(--spacing-3) var(--spacing-3) var(--spacing-20);
                 padding: var(--spacing-5);
+            }
+        }
+        /* Keep the title and the controls on one row on phones. */
+        @media (max-width: 420px) {
+            h1 {
+                font-size: 1.5rem;
             }
         }
     }

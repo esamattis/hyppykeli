@@ -1,5 +1,6 @@
 import { cx } from "#app/shared/cx.ts";
 import "./SideMenu.css";
+import { LanguageSwitch } from "#app/app/LanguageSwitch.tsx";
 import { Button } from "#app/shared/Button.tsx";
 import { ManualMode } from "#app/manual/ManualMode.tsx";
 import {
@@ -10,7 +11,6 @@ import {
 import { Icon } from "#app/shared/icons.tsx";
 import { removeNullish } from "#app/shared/values.ts";
 import { t } from "#app/i18n/index.ts";
-import { LANGUAGE, setLanguage, type Language } from "#app/i18n/language.ts";
 import { NAME } from "#app/weather/state.ts";
 import { MENU_OPEN } from "#app/app/menuState.ts";
 import {
@@ -120,41 +120,13 @@ function DropzoneSection() {
     );
 }
 
-function LanguageButton({
-    language,
-    label,
-}: {
-    language: Language;
-    label: string;
-}) {
-    return (
-        <Button
-            type="button"
-            aria-pressed={LANGUAGE.value === language}
-            onClick={() => {
-                setLanguage(language);
-                closeMenu();
-            }}
-        >
-            {label}
-        </Button>
-    );
-}
-
 function LanguageSection() {
     return (
         <section class="menu-section" aria-labelledby="menu-language">
             <h2 class="text-rem-1" id="menu-language">
                 {t("language.label")}
             </h2>
-            <div
-                class="language-buttons"
-                role="group"
-                aria-labelledby="menu-language"
-            >
-                <LanguageButton language="en" label={t("language.english")} />
-                <LanguageButton language="fi" label={t("language.finnish")} />
-            </div>
+            <LanguageSwitch onSelect={closeMenu} />
         </section>
     );
 }
