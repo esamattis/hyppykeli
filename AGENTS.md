@@ -23,6 +23,8 @@ landing page and `dz/index.html` the weather page; both are Vite entry points.
   renders `LandingPage` into `index.html` for search engines, and the browser
   hydrates it. The first render must therefore not depend on browser state such
   as the URL, storage or language; apply those after hydration.
+  `src/landing/artwork` has the reusable SVG drawings and `src/landing/backdrop`
+  the scenes composed of them behind the page.
 - `vite/partials`: icon links and analytics markup shared by both pages, inserted
   by `vite/sharedHtml.ts`.
 - `src/app`: weather page composition, menus and startup.

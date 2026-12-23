@@ -22,6 +22,9 @@
         compass-bounce 1.2s ease-in-out infinite,
         compass-spin 2s linear infinite;
 
+    --animate-art-float: art-float 7s ease-in-out infinite;
+    --animate-art-drift: art-drift 40s ease-in-out infinite alternate;
+
     --font-sans:
         "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Arial,
         sans-serif;
@@ -140,6 +143,33 @@
     /* Cloud forecast blue-grey endpoints: greater cover is always darker. */
     --color-cloud-clear: var(--color-surface-soft);
     --color-cloud-overcast: #bfd0dc;
+    /* Landing page artwork, src/landing/artwork. The sky fades from high to low. */
+    --color-art-sky-high: #58acda;
+    --color-art-sky-low: #dbf1fb;
+    --color-art-sun: #fff3cf;
+    --color-art-cloud: #ffffff;
+    --color-art-cloud-shade: #cfe6f3;
+    --color-art-cloud-far: #b4dcf0;
+    /* Nearest clouds on desktop, fading into the sky below them. */
+    --color-art-haze: #eef7fc;
+    /* Suits, windows and other dark details. */
+    --color-art-ink: #17384c;
+    /* Aircraft skin and helmets, and their shaded sides. */
+    --color-art-shell: #ffffff;
+    --color-art-shell-shade: #bfd6e4;
+    /* Liveries, canopies and suits. */
+    --color-art-red: #ee5a45;
+    --color-art-red-shade: #c23f35;
+    --color-art-yellow: #fbbf3c;
+    --color-art-yellow-shade: #d9962a;
+    --color-art-blue: #126b98;
+    --color-art-blue-shade: #0b4c6f;
+    /* Finnish hills, spruces and lakes, from the horizon to the foreground. */
+    --color-art-forest-far: #86b9c4;
+    --color-art-forest-middle: #4a8a8c;
+    --color-art-forest-near: #1f5457;
+    --color-art-lake: #b9e0f1;
+    --color-art-field: #9ccb94;
     /* Modal scrim and shared elevation shadows. */
     --color-backdrop: rgb(18 49 69 / 35%);
     --color-shadow-panel: rgb(25 79 108 / 7%);
@@ -191,6 +221,23 @@
 @keyframes compass-spin {
     to {
         rotate: 360deg;
+    }
+}
+
+/* Landing page artwork. The units are those of the drawing. */
+@keyframes art-float {
+    0%,
+    100% {
+        translate: 0 0;
+    }
+    50% {
+        translate: 0 -7px;
+    }
+}
+
+@keyframes art-drift {
+    to {
+        translate: 60px 0;
     }
 }
 
@@ -286,6 +333,28 @@
         --color-cloud-clear: #4b6373;
         --color-cloud-overcast: var(--color-surface-soft);
         --color-cloud-fill: #526c7b;
+        /* The same scenes after sunset. */
+        --color-art-sky-high: #1b3b53;
+        --color-art-sky-low: #4a7690;
+        --color-art-sun: #f4d9b0;
+        --color-art-cloud: #7698ab;
+        --color-art-cloud-shade: #54788d;
+        --color-art-cloud-far: #3b6078;
+        --color-art-haze: #658a9f;
+        --color-art-ink: #0c1a25;
+        --color-art-shell: #e3edf3;
+        --color-art-shell-shade: #9db4c2;
+        --color-art-red: #e8644f;
+        --color-art-red-shade: #a83e36;
+        --color-art-yellow: #f0b849;
+        --color-art-yellow-shade: #b98230;
+        --color-art-blue: #3d94c0;
+        --color-art-blue-shade: #28688a;
+        --color-art-forest-far: #315668;
+        --color-art-forest-middle: #21414f;
+        --color-art-forest-near: #142a35;
+        --color-art-lake: #5f8ba3;
+        --color-art-field: #35605b;
         --color-backdrop: rgb(0 0 0 / 65%);
         --color-shadow-panel: rgb(0 0 0 / 18%);
         --color-shadow-floating: rgb(0 0 0 / 40%);

@@ -900,3 +900,16 @@ test("place search handles empty results and errors and can retry", async ({
             .getByRole("button"),
     ).toHaveText("Utti");
 });
+
+test("the content stays inside the card on a small phone", async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 640 });
+    await page.goto("/");
+
+    const card = page.locator(".LandingPage");
+    await expect(card.locator(".DropzoneList").first()).toBeVisible();
+
+    const overflow = await card.evaluate(
+        (element) => element.scrollWidth - element.clientWidth,
+    );
+    expect(overflow).toBe(0);
+});
