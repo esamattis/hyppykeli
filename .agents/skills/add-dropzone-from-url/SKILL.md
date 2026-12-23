@@ -5,7 +5,7 @@ description: Add a predefined Hyppykeli dropzone to the landing-page lists from 
 
 # Add a dropzone from a URL
 
-Predefined dropzones live in `src/dropzones.js`, in `completeDropzones` and
+Predefined dropzones live in `src/dropzones.ts`, in `completeDropzones` and
 `partialDropzones`. Adding a stored dropzone here makes it available in the
 landing-page list and map; browser-local saved dropzones are a separate feature.
 
@@ -22,9 +22,10 @@ Never add `map_center_lat`, `map_center_lon`, `map_zoom`, `map_run_start_lat`, o
 different from defaults. These are temporary map-view and run-position state;
 let the app choose the view and position the run for the current conditions.
 
-Read the current fallback values in `src/map/DropzoneMap.js`, the encodings in
-`src/map/mapQuery.js`, and constants in `src/map/freefall.js`,
-`src/map/wingsuit.js`, and `src/map/canopy.js` before trimming parameters. Compare
+Read the current fallback values in `src/map/useJumpRun.ts` and
+`src/map/useLeafletMap.ts`, the encodings in
+`src/map/mapQuery.ts`, and constants in `src/map/freefall.ts`,
+`src/map/wingsuit.ts`, and `src/map/canopy.ts` before trimming parameters. Compare
 numeric values numerically, including computed defaults such as `80 / 3.6`.
 After excluding the five fields above, omit other parameters when leaving them
 out produces the same effective setup.
@@ -40,11 +41,11 @@ schema, not JSON blobs.
 
 Use the listing name for the entry's `name`; retain `qs.name` when the URL uses
 it to name the opened dropzone. Follow existing description conventions. Add
-translated descriptions in every supported language in `src/translations.js`
+translated descriptions in every supported language in `src/i18n`
 when needed. A landing coordinate pair in `qs` also supplies its map pin, so no
 `mapCoordinates` fallback is needed for that entry.
 
-Update affected list-count expectations in `tests/landing-page.spec.js` and run
+Update affected list-count expectations in `tests/landing-page.spec.ts` and run
 `mise exec -- pnpm test` as required by the project. Review the generated link
 to confirm nondefault landing and jump settings survive, the five excluded
 fields are absent, and default scalar settings are omitted. Keep unrelated

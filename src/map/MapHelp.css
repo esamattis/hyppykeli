@@ -1,0 +1,62 @@
+@layer components {
+    @scope (.MapHelp) {
+        .symbols {
+            display: grid;
+            gap: var(--spacing-4);
+            list-style: none;
+        }
+        .symbols li {
+            display: grid;
+            grid-template-columns: 64px minmax(0, 1fr);
+            align-items: start;
+            gap: var(--spacing-3);
+        }
+        .symbols svg {
+            width: 64px;
+            height: 44px;
+            fill: none;
+            stroke-linecap: round;
+            stroke-linejoin: round;
+        }
+        .run {
+            stroke: var(--color-map-direction);
+        }
+        .first {
+            stroke: var(--color-map-first-jumper);
+        }
+        .last {
+            stroke: var(--color-map-last-jumper);
+        }
+        .drift {
+            stroke: var(--color-map-drift);
+        }
+        .canopy {
+            stroke: var(--color-map-canopy-reach);
+            fill: color-mix(
+                in srgb,
+                var(--color-map-canopy-reach) 15%,
+                transparent
+            );
+        }
+        .wingsuit {
+            stroke: var(--color-map-wingsuit-reach);
+            fill: color-mix(
+                in srgb,
+                var(--color-map-wingsuit-reach) 15%,
+                transparent
+            );
+        }
+        .wind {
+            stroke: var(--color-map-wind);
+        }
+        @media (max-width: 500px) {
+            .symbols li {
+                grid-template-columns: 44px minmax(0, 1fr);
+                gap: var(--spacing-2);
+            }
+            .symbols svg {
+                width: 44px;
+            }
+        }
+    }
+}

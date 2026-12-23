@@ -1,0 +1,112 @@
+@layer components {
+    @scope (.OpenMeteoClouds) {
+        .cloud-profile-content {
+            display: flow-root;
+        }
+        .cloud-clear {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-1-5);
+        }
+        .cloud-profile-header {
+            display: flex;
+            justify-content: space-between;
+            gap: var(--spacing-3);
+        }
+    }
+}
+
+@layer components {
+    @scope (.CloudSummary) {
+        .cloud-card-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--spacing-2);
+        }
+        .cloud-card-heading h2 {
+            margin: 0;
+        }
+        .source-note {
+            margin: 0;
+            text-align: right;
+        }
+        .cloud-source-help {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-1);
+        }
+        .cloud-observation-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            gap: var(--spacing-3);
+        }
+        .cloud-list {
+            list-style: none;
+        }
+        .cloud-layers {
+            display: grid;
+            gap: 0;
+        }
+        .compact-cloud-layers {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--spacing-3);
+        }
+        .cloud-observation-heading {
+            color: var(--color-muted);
+            letter-spacing: 0.03em;
+        }
+        .cloud-warning {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-3);
+            border-radius: var(--radius-sm);
+        }
+        .cloud-warning {
+            color: var(--color-danger);
+            background: var(--color-danger-soft);
+        }
+        .cloud-warning > span {
+            flex: 1;
+        }
+        .cloud-observation-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: var(--spacing-2);
+            color: var(--color-muted);
+        }
+        .cloud-observation-footer .summary-time {
+            margin: 0;
+        }
+        .condensation-reading {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-1-5);
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+        }
+        .cloud-forecast {
+            border-top: 1px solid var(--color-border);
+        }
+        .forecast-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--spacing-3);
+        }
+        .forecast-heading h3 {
+            margin: 0 auto 0 0;
+        }
+        .metar {
+            display: block;
+            width: 100%;
+            min-width: 0;
+            overflow-wrap: anywhere;
+            white-space: normal;
+            color: var(--color-muted);
+        }
+    }
+}

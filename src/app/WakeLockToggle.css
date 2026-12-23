@@ -1,0 +1,25 @@
+@layer components {
+    @scope (.WakeLockToggle) {
+        :scope {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            flex: 0 0 auto;
+            width: 36px;
+            height: 36px;
+            border: none;
+            background: transparent;
+            color: var(--color-text);
+        }
+        :scope[aria-pressed="true"] {
+            color: var(--color-primary);
+        }
+        :scope:hover {
+            background: var(--color-surface-hover);
+        }
+        :scope:not(.compact) {
+            width: 44px;
+            height: 44px;
+        }
+    }
+}

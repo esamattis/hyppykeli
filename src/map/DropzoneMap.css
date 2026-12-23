@@ -1,0 +1,272 @@
+@layer components {
+    @scope (.DropzoneMapLayers) {
+        :scope.direction-setting
+            .leaflet-overlay-pane
+            path:not(.jump-run-line):not(.jump-run-jumper):not(
+                .freefall-drift-line
+            ):not(.parachute-drift-line),
+        :scope.direction-setting
+            .leaflet-marker-pane
+            > :not(.calculated-landing-marker),
+        :scope.direction-setting .leaflet-tooltip-pane,
+        :scope.direction-setting .leaflet-popup-pane {
+            visibility: hidden;
+        }
+        .leaflet-bar a {
+            background: var(--color-map-control);
+        }
+        .leaflet-bar a:hover,
+        .leaflet-bar a:focus-visible {
+            background: var(--color-map-control-hover);
+        }
+        .weather-station-marker {
+            display: grid;
+            place-items: center;
+            background: var(--color-surface);
+            color: var(--color-map-direction);
+            border: 2px solid var(--color-map-direction);
+            border-radius: 50%;
+        }
+        .weather-station-callout .leaflet-popup-content-wrapper,
+        .weather-station-callout .leaflet-popup-tip {
+            background: var(--color-surface);
+            color: var(--color-text);
+            border-color: var(--color-border);
+            font: inherit;
+        }
+        .jump-run-placement .leaflet-popup-content-wrapper,
+        .jump-run-placement .leaflet-popup-tip {
+            background: var(--color-surface);
+            color: var(--color-text);
+        }
+        .jump-run-placement .leaflet-popup-content > div {
+            display: grid;
+            gap: var(--spacing-1-5);
+        }
+        .jump-run-placement .leaflet-popup-tip-container {
+            translate: calc(-1 * var(--placement-offset-x, 0px)) 0;
+        }
+        .jump-run-placement-below .leaflet-popup-tip-container {
+            top: -20px;
+            bottom: auto;
+            transform: scaleY(-1);
+        }
+        .jump-run-line {
+            stroke: var(--map-direction-color, var(--color-map-direction));
+            animation: dropzone-map-direction-dashes 700ms linear infinite;
+            animation-play-state: var(--animation-play-state, running);
+        }
+        .freefall-drift-line,
+        .parachute-drift-line {
+            opacity: 1;
+        }
+        .map-location-marker {
+            stroke: var(--color-map-direction);
+            fill: var(--color-map-outline);
+        }
+        .calculated-landing-marker svg {
+            display: block;
+            fill: none;
+            stroke: var(--color-map-canopy-reach);
+            stroke-width: 4;
+            stroke-linecap: round;
+            filter: drop-shadow(0 0 1px var(--color-map-outline));
+        }
+        .jump-run-line,
+        .freefall-drift-line,
+        .parachute-drift-line {
+            filter: drop-shadow(0 0 1px var(--color-map-outline));
+        }
+        @media (prefers-reduced-motion: reduce) {
+            .jump-run-line {
+                animation: none;
+            }
+        }
+    }
+}
+
+@layer components {
+    @scope (.DropzoneMap) to (.DropzoneMap-end > *) {
+        :scope {
+            grid-area: dropzone-map;
+            min-width: 0;
+            position: relative;
+        }
+        .map-frame.full-window {
+            position: fixed;
+            inset: 0;
+            z-index: 2000;
+            display: flex;
+            flex-direction: column;
+            width: 100%;
+            margin: 0;
+            border: 0;
+            border-radius: 0;
+            background: var(--color-surface);
+        }
+        .map-frame.full-window .map-viewport {
+            flex: 1;
+            min-height: 0;
+            display: flex;
+            container: fullscreen-map / size;
+        }
+        .map-frame.full-window .dz-map {
+            flex: 1;
+            min-height: 0;
+        }
+        .map-layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr);
+            gap: var(--spacing-4);
+        }
+        .map-frame {
+            container: dropzone-map / inline-size;
+            position: relative;
+            width: calc(100% + 2 * var(--panel-padding));
+            margin: 0 calc(-1 * var(--panel-padding))
+                calc(-1 * var(--panel-padding));
+            isolation: isolate;
+            border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+            overflow: hidden;
+        }
+        .map-frame[data-map-layer="satellite"] {
+            --color-map-direction: var(--color-map-satellite-direction);
+            --color-map-first-jumper: var(--color-map-satellite-first-jumper);
+            --color-map-last-jumper: var(--color-map-satellite-last-jumper);
+            --color-map-drift: var(--color-map-satellite-drift);
+            --color-map-canopy-reach: var(--color-map-satellite-first-jumper);
+            --color-map-wingsuit-reach: var(--color-map-satellite-drift);
+        }
+        .map-viewport {
+            position: relative;
+            isolation: isolate;
+            overflow: hidden;
+        }
+        @container dropzone-map (min-width: 900px) {
+            .freefall-toolbar,
+            .map-viewport {
+                --color-map-control: var(--color-surface);
+                --color-map-control-hover: var(--color-surface-hover);
+            }
+        }
+        .map-errors {
+            position: absolute;
+            bottom: calc(80px + env(safe-area-inset-bottom));
+            left: 12px;
+            z-index: 700;
+            max-width: min(24rem, calc(100% - 24px));
+            padding: var(--spacing-2) var(--spacing-2-5);
+            border: 1px solid var(--color-warning);
+            border-radius: var(--radius-sm);
+            background: var(--color-surface);
+            color: var(--color-text);
+            box-shadow: var(--shadow-floating);
+            line-height: 1.4;
+            pointer-events: none;
+        }
+        @container dropzone-map (max-width: 360px) {
+            .map-errors {
+                bottom: calc(122px + env(safe-area-inset-bottom));
+            }
+        }
+        .map-errors p {
+            margin: 0;
+        }
+        .map-errors p + p {
+            margin-top: var(--spacing-1-5);
+        }
+        .dz-map {
+            position: relative;
+            min-height: 440px;
+            background: var(--color-surface-hover);
+        }
+        .direction-setting .dz-map {
+            cursor: crosshair;
+        }
+        :is(.direction-setting, .map-dragging, .map-zooming) .map-cloud-summary,
+        :is(.direction-setting, .map-dragging, .map-zooming) .map-compass,
+        :is(.direction-setting, .map-dragging, .map-zooming)
+            .map-navigation-controls,
+        :is(.direction-setting, .map-dragging, .map-zooming) .map-errors {
+            visibility: hidden;
+        }
+        .map-frame:is(.direction-setting, .map-dragging, .map-zooming)
+            .toolbar-controls,
+        .map-frame:is(.direction-setting, .map-dragging, .map-zooming)
+            .wind-level-icons {
+            visibility: hidden;
+        }
+        .map-frame:is(.map-dragging, .map-zooming) .map-wind-overlay {
+            visibility: hidden;
+        }
+        .map-viewport:not(.map-visible) {
+            --animation-play-state: paused;
+        }
+        .direction-setting {
+            --map-direction-color: var(--color-map-direction);
+            --map-direction-animation: dropzone-map-direction-dashes 700ms
+                linear infinite;
+        }
+        .direction-border {
+            position: absolute;
+            inset: 0;
+            z-index: 700;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+        }
+        .direction-border rect {
+            width: calc(100% - 3px);
+            height: calc(100% - 3px);
+            fill: none;
+            stroke: var(--map-direction-color);
+            stroke-width: 3;
+            stroke-dasharray: 8 6;
+            animation: var(--map-direction-animation);
+            animation-play-state: var(--animation-play-state, running);
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .direction-setting {
+                --map-direction-animation: none;
+            }
+        }
+        .direction-setting .dz-map::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 350;
+            background: var(--color-surface);
+            opacity: 0.55;
+            pointer-events: none;
+        }
+        .direction-hint {
+            position: absolute;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 600;
+            max-width: calc(100% - 100px);
+            border: 1px solid var(--color-primary);
+            border-radius: var(--radius-sm);
+            background: var(--color-surface);
+            color: var(--color-text);
+            text-align: center;
+            pointer-events: none;
+        }
+
+        .card-heading {
+            flex-wrap: wrap;
+            align-items: center;
+        }
+        .jump-run-header-error {
+            flex-basis: 100%;
+            color: var(--color-danger);
+        }
+    }
+}
+@keyframes dropzone-map-direction-dashes {
+    to {
+        stroke-dashoffset: -14;
+    }
+}

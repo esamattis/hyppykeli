@@ -1,0 +1,16 @@
+@layer components {
+    @scope (.AuthorCredit) {
+        :scope {
+            position: absolute;
+            top: 0;
+            right: 0;
+        }
+        a,
+        a:visited,
+        a:hover {
+            color: inherit;
+            border: none;
+            text-decoration: none;
+        }
+    }
+}

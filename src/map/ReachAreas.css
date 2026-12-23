@@ -1,0 +1,39 @@
+@layer components {
+    @scope (.ReachAreas) {
+        :scope {
+            --reach-color: var(--color-map-canopy-reach);
+            display: inline-flex;
+            align-items: center;
+            gap: var(--spacing-1);
+        }
+        .unavailable-value {
+            display: none;
+        }
+        @container dropzone-map (max-width: 699px) {
+            .unavailable-value {
+                display: inline;
+            }
+            .summary-label {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip-path: inset(50%);
+                white-space: nowrap;
+            }
+        }
+        :scope.wingsuit-reach-summary {
+            --reach-color: var(--color-map-wingsuit-reach);
+        }
+        :scope::before {
+            content: "";
+            align-self: center;
+            flex-shrink: 0;
+            width: 0.75em;
+            height: 0.75em;
+            border: 1px dashed var(--reach-color);
+            border-radius: 50%;
+            background: color-mix(in srgb, var(--reach-color) 15%, transparent);
+        }
+    }
+}

@@ -1,7 +1,7 @@
 /* Keep vendor defaults below scoped component styles and custom CSS. */
-@import url("/vendor/build/leaflet.css") layer(base);
+@import url("leaflet/dist/leaflet.css") layer(base);
 
-/* Theme vendor chrome on both maps without changing the committed bundle. */
+/* Theme vendor chrome on both maps on top of the package styles. */
 @layer components {
     .leaflet-container {
         background: var(--color-surface-hover);

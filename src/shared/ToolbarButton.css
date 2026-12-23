@@ -1,0 +1,24 @@
+@layer components {
+    @scope (.ToolbarButton) {
+        :scope {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            border: none;
+            background: transparent;
+            color: var(--color-text);
+            box-shadow: none;
+        }
+        :scope[aria-pressed="true"] {
+            color: var(--color-primary);
+        }
+        :scope:hover {
+            background: var(--color-surface-hover);
+        }
+        :scope:disabled {
+            opacity: 0.5;
+        }
+    }
+}

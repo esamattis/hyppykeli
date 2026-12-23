@@ -1,0 +1,50 @@
+@layer components {
+    @scope (.GraphLegend) {
+        :scope {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: var(--spacing-1) var(--spacing-3);
+            color: var(--color-muted);
+        }
+        .legend-item {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-1-5);
+            white-space: nowrap;
+        }
+        .legend-swatch {
+            flex: 0 0 var(--spacing-4);
+            border-top: 3px solid var(--legend-color);
+        }
+        .forecast .legend-swatch {
+            border-top-style: dashed;
+        }
+    }
+}
+
+@layer components {
+    @scope (.Graph) {
+        .chart-heading {
+            display: flex;
+            align-items: flex-start;
+            justify-content: space-between;
+            gap: var(--spacing-3);
+        }
+        .chart-heading h2 {
+            margin: 0;
+        }
+        .source-note {
+            margin-left: auto;
+        }
+        .source-note + button {
+            margin-left: 0;
+        }
+        .chart {
+            position: relative;
+            height: clamp(350px, 70vh, 600px);
+            border-radius: var(--radius-sm);
+            background: var(--color-surface);
+        }
+    }
+}

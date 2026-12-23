@@ -1,0 +1,83 @@
+@layer components {
+    @scope (.ManualBanner) {
+        :scope {
+            margin: var(--spacing-4) var(--spacing-4) 0;
+            border: 2px solid var(--color-warning);
+            border-radius: var(--radius-panel);
+            background: var(--color-surface);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: var(--spacing-3);
+        }
+        .developer-banner-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--spacing-2);
+        }
+        @media (max-width: 550px) {
+            :scope {
+                margin: var(--spacing-3) var(--spacing-3) 0;
+            }
+        }
+    }
+}
+
+@layer components {
+    @scope (.ManualMode) {
+        :scope.developer-controls {
+            min-width: 0;
+        }
+        :scope:is(dialog) {
+            width: 520px;
+            padding-inline-end: var(--spacing-16);
+            max-height: calc(100dvh - 24px);
+            box-sizing: border-box;
+        }
+        h2 {
+            margin-top: 0;
+        }
+        .developer-fields {
+            display: grid;
+            gap: var(--spacing-3-5);
+        }
+        input,
+        textarea {
+            width: 100%;
+            box-sizing: border-box;
+        }
+        textarea {
+            min-height: 100px;
+            resize: vertical;
+        }
+
+        .developer-observations th:first-child {
+            width: 3.25rem;
+        }
+        .developer-observations input {
+            padding-inline-start: var(--spacing-1);
+        }
+
+        .developer-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--spacing-2-5);
+        }
+        .developer-error {
+            color: var(--color-danger);
+        }
+
+        .developer-query pre {
+            max-height: 320px;
+            margin-bottom: 0;
+            padding: var(--spacing-3);
+            overflow: auto;
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-sm);
+            background: var(--color-surface-soft);
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+    }
+}

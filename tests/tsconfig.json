@@ -1,0 +1,11 @@
+{
+    // Browser-side test code patches globals and indexes fixtures freely, so
+    // these files only get the non-strict checks.
+    "extends": "../tsconfig.json",
+    "compilerOptions": {
+        "strict": false,
+        "noUncheckedIndexedAccess": false,
+        "paths": { "/*": ["../*"] }
+    },
+    "include": ["."]
+}

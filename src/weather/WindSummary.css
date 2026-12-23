@@ -1,0 +1,63 @@
+@layer components {
+    @scope (.WindSummary) {
+        :scope {
+            min-height: 5rem;
+        }
+        .wind-metrics {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .latest-wind-cell + .latest-wind-cell {
+            border-left: 1px solid var(--color-border);
+            padding-left: var(--spacing-3);
+        }
+        .wind-metrics .latest-value {
+            display: flex;
+            align-items: baseline;
+            gap: var(--spacing-1);
+            white-space: nowrap;
+        }
+        .hourly-variation-row {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-1);
+            min-height: 1.5rem;
+            margin-top: var(--spacing-1);
+        }
+        .wind-metrics .hourly-range {
+            width: fit-content;
+            color: var(--color-muted);
+        }
+
+        .gust-value-row {
+            display: flex;
+            align-items: baseline;
+            gap: var(--spacing-1);
+        }
+        .wind-variation-warning {
+            --warning-icon-mark-color: var(--color-on-danger);
+            color: var(--color-danger);
+            display: inline-flex;
+            align-self: center;
+            flex-shrink: 0;
+        }
+        @media (prefers-reduced-motion: no-preference) {
+            .wind-variation-warning svg {
+                animation: wind-summary-warning-pulse 1.4s ease-in-out infinite;
+                transform-origin: center;
+            }
+        }
+
+        .latest-value .direction-value {
+            width: auto;
+        }
+    }
+}
+@keyframes wind-summary-warning-pulse {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.3);
+    }
+}

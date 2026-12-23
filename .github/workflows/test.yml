@@ -29,5 +29,8 @@ jobs:
             - name: Run TypeScript typecheck
               run: pnpm run tsc
 
+            - name: Build the site
+              run: pnpm run build
+
             - name: Check formatting (auto fix with `pnpm run oxfmt`)
               run: pnpm run oxfmt-check

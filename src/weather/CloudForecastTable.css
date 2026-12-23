@@ -1,0 +1,116 @@
+@layer components {
+    @scope (.CloudForecastTable) {
+        .forecast-scroll {
+            isolation: isolate;
+            overflow-x: auto;
+            overscroll-behavior-x: contain;
+            scrollbar-width: thin;
+        }
+        .forecast-scroll:focus-visible {
+            outline: 2px solid var(--color-primary);
+            outline-offset: 2px;
+        }
+        .cloud-forecast-detail-table {
+            border-collapse: separate;
+            border-spacing: 0;
+            width: max-content;
+            font-variant-numeric: tabular-nums;
+            white-space: nowrap;
+            line-height: 1.3;
+        }
+        .cloud-forecast-detail-table th,
+        .cloud-forecast-detail-table td {
+            padding: var(--spacing-1) var(--spacing-1-5);
+            text-align: center;
+            white-space: nowrap;
+        }
+        .cloud-forecast-detail-table tr > :first-child {
+            position: sticky;
+            left: 0;
+            z-index: 1;
+            background: var(--color-surface-soft);
+            text-align: left;
+        }
+        .cloud-forecast-detail-table tbody th {
+            color: var(--color-muted);
+            white-space: normal;
+            min-width: 9ch;
+        }
+        .cloud-forecast-detail-table tr > :not(:first-child) {
+            width: 2.75rem;
+            min-width: 0;
+            padding-inline: 0;
+        }
+        .cloud-forecast-detail-table tbody tr + tr > * {
+            border-top: 0;
+        }
+        .cloud-forecast-detail-table tr:has(.forecast-reading) > th {
+            padding-block: 0;
+        }
+        .cloud-forecast-detail-table
+            tr.forecast-group-start:not(:first-child)
+            > * {
+            border-top: 3px solid var(--color-border);
+        }
+        .cloud-forecast-detail-table .forecast-day-start {
+            border-inline-start: 2px solid var(--color-border);
+        }
+        :scope:not(.cloud-forecast-summary) tbody tr:hover > td {
+            position: relative;
+        }
+        :scope:not(.cloud-forecast-summary) tbody tr:hover > *::after {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: 2;
+            pointer-events: none;
+            border-block: 2px solid var(--color-primary);
+        }
+        :scope:not(.cloud-forecast-summary)
+            tbody
+            tr:hover
+            > :first-child::after {
+            border-inline-start: 2px solid var(--color-primary);
+        }
+        :scope:not(.cloud-forecast-summary)
+            tbody
+            tr:hover
+            > :last-child::after {
+            border-inline-end: 2px solid var(--color-primary);
+        }
+        .forecast-source-label {
+            display: block;
+            color: var(--color-muted);
+            letter-spacing: 0.03em;
+            line-height: 1;
+        }
+        .forecast-altitude-label {
+            color: var(--color-text);
+        }
+        .cloud-forecast-detail-table .forecast-reading {
+            position: relative;
+            height: 1.75rem;
+            padding: 0;
+        }
+        .cloud-forecast-note {
+            color: var(--color-muted);
+        }
+        .cloud-forecast-scale {
+            max-width: 20rem;
+        }
+        .cloud-forecast-scale figcaption {
+            color: var(--color-muted);
+        }
+        .cloud-forecast-scale-samples {
+            display: grid;
+            grid-template-columns: repeat(6, 1fr);
+            overflow: hidden;
+            border: 1px solid var(--color-border);
+            border-radius: var(--spacing-1);
+        }
+        .cloud-forecast-scale-sample {
+            position: relative;
+            height: 1.75rem;
+        }
+    }
+}

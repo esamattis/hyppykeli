@@ -1,0 +1,39 @@
+@layer components {
+    @scope (.MapNavigationControls) {
+        :scope {
+            position: absolute;
+            top: var(--spacing-3);
+            left: var(--spacing-3);
+            z-index: 700;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: var(--spacing-1-5);
+        }
+        .map-zoom-controls,
+        :scope > .arrow-action,
+        :scope > .wake-lock-toggle {
+            border: 1px solid var(--color-border);
+            border-radius: var(--radius-sm);
+            background: var(--color-map-control);
+            box-shadow: var(--shadow-floating);
+        }
+        .map-zoom-controls {
+            display: flex;
+            flex-direction: column;
+        }
+        .map-zoom-controls > .arrow-action {
+            border-radius: 0;
+        }
+        .map-zoom-controls > .arrow-action:first-child {
+            border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+        }
+        .map-zoom-controls > .arrow-action:last-child {
+            border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+        }
+        :scope .arrow-action:hover,
+        :scope > .wake-lock-toggle:hover {
+            background: var(--color-map-control-hover);
+        }
+    }
+}

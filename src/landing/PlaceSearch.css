@@ -1,0 +1,22 @@
+@layer components {
+    @scope (.PlaceSearch) {
+        .search-controls {
+            display: flex;
+            gap: var(--spacing-3);
+        }
+        input {
+            flex: 1;
+            min-width: 0;
+        }
+        .search-results {
+            display: grid;
+            gap: var(--spacing-3);
+            list-style: none;
+        }
+        .search-results button {
+            width: 100%;
+            text-align: start;
+            white-space: normal;
+        }
+    }
+}

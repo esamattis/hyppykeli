@@ -1,0 +1,157 @@
+@layer components {
+    @scope (.Compass) {
+        svg,
+        text {
+            transform-origin: center;
+        }
+        :scope svg {
+            width: min(100%, 300px);
+            aspect-ratio: 1;
+            align-self: center;
+        }
+        :scope:not(.floating) svg {
+            margin-block: auto;
+        }
+        .compass-intercardinal text {
+            text-anchor: middle;
+            dominant-baseline: middle;
+            fill: var(--color-text);
+        }
+        svg.bouncing {
+            animation: compass-bounce 1.2s ease-in-out infinite;
+        }
+        svg.spinning {
+            animation: compass-spin 2s linear infinite;
+        }
+        svg.bouncing.spinning {
+            animation:
+                compass-bounce 1.2s ease-in-out infinite,
+                compass-spin 2s linear infinite;
+        }
+        :scope:not(.animations-running) > svg {
+            animation-play-state: paused;
+        }
+        :scope.animations-running > svg.bouncing,
+        :scope.animations-running > svg.spinning {
+            will-change: translate, rotate;
+        }
+        .gust-needle > polygon.animated {
+            transform-box: view-box;
+            transform-origin: 200px 200px;
+        }
+        :scope.animations-running .gust-needle > polygon.animated {
+            will-change: transform;
+        }
+
+        :scope {
+            display: flex;
+            width: 100%;
+            flex: 1;
+            max-width: 100%;
+            margin: 0;
+            position: relative;
+            padding: var(--spacing-0-5);
+            /* Keep animated SVG bounds from widening the page. */
+            overflow: clip;
+
+            border-radius: var(--radius-panel);
+            background: var(--color-surface);
+
+            flex-direction: column;
+            justify-content: space-between;
+        }
+        :scope.floating {
+            width: 100px;
+            position: fixed;
+            z-index: 100;
+            top: 5px;
+            right: 5px;
+            box-shadow: var(--shadow-floating);
+            pointer-events: none;
+        }
+
+        .compass-observations-gust {
+            display: none;
+        }
+
+        .compass-observations-speed {
+            display: none;
+        }
+
+        :scope.animations-enabled .gust-needle > polygon:not(.animated) {
+            transition: fill 0.2s ease;
+        }
+
+        .compass-controls {
+            display: grid;
+            grid-template-columns: auto minmax(0, 1fr) auto;
+            align-items: center;
+            gap: var(--spacing-1);
+        }
+
+        .compass-controls > .help {
+            margin: 0;
+        }
+
+        .compass-controls .summary-time {
+            text-align: center;
+            color: var(--color-muted);
+        }
+
+        .compass-animation-toggle {
+            align-self: flex-start;
+            --checkbox-gap: var(--spacing-1);
+            padding: var(--spacing-1);
+        }
+    }
+}
+@keyframes compass-bounce {
+    0%,
+    100% {
+        translate: 0 0;
+    }
+    40% {
+        translate: 0 -4px;
+    }
+    65% {
+        translate: 0 1px;
+    }
+    80% {
+        translate: 0 -1px;
+    }
+}
+@keyframes compass-spin {
+    to {
+        rotate: 360deg;
+    }
+}
+
+@layer components {
+    @scope (.CompassHelp) {
+        .compass-legend {
+            display: grid;
+            gap: var(--spacing-2);
+            list-style: none;
+        }
+        .compass-legend li {
+            display: flex;
+            align-items: center;
+            gap: var(--spacing-2);
+        }
+        .compass-legend-swatch {
+            width: 1rem;
+            height: 1rem;
+            border-radius: 50%;
+            flex-shrink: 0;
+        }
+        .compass-legend-success {
+            background: var(--color-success);
+        }
+        .compass-legend-warning {
+            background: var(--color-warning);
+        }
+        .compass-legend-danger {
+            background: var(--color-danger);
+        }
+    }
+}

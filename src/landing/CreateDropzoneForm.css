@@ -1,0 +1,84 @@
+@layer components {
+    @scope (.CreateDropzoneForm) {
+        :scope {
+            --clearable-input-width: 100%;
+        }
+        fieldset {
+            min-width: 0;
+            border: 0;
+            background: transparent;
+        }
+        .form-section {
+            background: var(--color-surface-soft);
+            border: 1px solid var(--color-border);
+            border-radius: var(--spacing-3);
+        }
+        .section-heading {
+            color: var(--color-primary);
+        }
+        .fields-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: var(--spacing-5);
+            align-items: start;
+        }
+        .coordinates-grid {
+            grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+        .field {
+            display: grid;
+            gap: var(--spacing-2);
+            min-width: 0;
+        }
+        .field > label {
+            line-height: 1.4;
+        }
+        .desc {
+            margin-top: var(--spacing-1-5);
+            line-height: 1.5;
+            color: var(--color-muted);
+        }
+        .station-summary {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: var(--spacing-2);
+            background: var(--color-surface);
+            border: 1px solid var(--color-border);
+            border-left: 3px solid var(--color-primary);
+            border-radius: var(--spacing-2);
+            color: var(--color-text);
+        }
+        .station-distance {
+            color: var(--color-primary);
+            background: var(--color-surface-hover);
+            border-radius: var(--spacing-1);
+            white-space: nowrap;
+        }
+        .station-options {
+            display: flex;
+            flex-wrap: wrap;
+            gap: var(--spacing-2);
+        }
+        .station-options label {
+            display: inline-flex;
+            align-items: center;
+            gap: var(--spacing-2);
+            cursor: pointer;
+            border: 1px solid var(--color-border);
+            border-radius: var(--spacing-2);
+            background: var(--color-surface);
+        }
+        .station-options label:has(input:checked) {
+            border-color: var(--color-primary);
+            background: var(--color-surface-hover);
+            color: var(--color-primary);
+        }
+        @media (max-width: 700px) {
+            .fields-grid {
+                grid-template-columns: minmax(0, 1fr);
+            }
+        }
+    }
+}

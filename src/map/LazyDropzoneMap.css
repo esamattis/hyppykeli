@@ -1,0 +1,8 @@
+@layer components {
+    @scope (.LazyDropzoneMap) {
+        :scope {
+            grid-area: dropzone-map;
+            min-height: 560px;
+        }
+    }
+}
