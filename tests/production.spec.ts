@@ -8,7 +8,9 @@ function builtFile(name: string, extension: string) {
     const file = readdirSync("dist/static").find(
         (file) => file.startsWith(`${name}-`) && file.endsWith(extension),
     );
-    if (!file) throw new Error(`No ${name} ${extension} in the build`);
+    if (!file) {
+        throw new Error(`No ${name} ${extension} in the build`);
+    }
     return `/static/${file}`;
 }
 
@@ -93,9 +95,15 @@ test("the dropzone page renders the weather before the map has loaded", async ({
     const mapStyles = builtFile("DropzoneMap", ".css");
     await page.route("**/*", async (route) => {
         const url = new URL(route.request().url());
-        if (url.origin !== baseURL) return route.abort();
-        if (url.pathname === mapScript) await moduleReady;
-        if (url.pathname === mapStyles) await stylesReady;
+        if (url.origin !== baseURL) {
+            return route.abort();
+        }
+        if (url.pathname === mapScript) {
+            await moduleReady;
+        }
+        if (url.pathname === mapStyles) {
+            await stylesReady;
+        }
         return route.continue();
     });
     await page.goto("/dz/?lat=62&lon=25", { waitUntil: "domcontentloaded" });
@@ -122,9 +130,12 @@ test("map stylesheet failures leave the weather usable and can be retried", asyn
     const mapStyles = builtFile("DropzoneMap", ".css");
     await page.route("**/*", (route) => {
         const url = new URL(route.request().url());
-        if (url.origin !== baseURL) return route.abort();
-        if (url.pathname === mapStyles && ++stylesheetRequests === 1)
+        if (url.origin !== baseURL) {
             return route.abort();
+        }
+        if (url.pathname === mapStyles && ++stylesheetRequests === 1) {
+            return route.abort();
+        }
         return route.continue();
     });
     await page.goto("/dz/?lat=62&lon=25");

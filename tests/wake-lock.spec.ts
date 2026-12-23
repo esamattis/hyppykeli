@@ -2,8 +2,9 @@ import { test, expect } from "@playwright/test";
 
 test.beforeEach(async ({ page, baseURL }) => {
     await page.route("**/*", (route) => {
-        if (new URL(route.request().url()).origin !== new URL(baseURL).origin)
+        if (new URL(route.request().url()).origin !== new URL(baseURL).origin) {
             return route.abort();
+        }
         return route.continue();
     });
     await page.addInitScript(() => {
@@ -14,9 +15,13 @@ test.beforeEach(async ({ page, baseURL }) => {
             configurable: true,
             value: {
                 async request(type) {
-                    if (type !== "screen") throw new Error("Wrong lock type");
+                    if (type !== "screen") {
+                        throw new Error("Wrong lock type");
+                    }
                     window.wakeLockRequests++;
-                    if (window.rejectWakeLock) throw new Error("Denied");
+                    if (window.rejectWakeLock) {
+                        throw new Error("Denied");
+                    }
                     const sentinel: any = new EventTarget();
                     sentinel.released = false;
                     sentinel.release = async () => {

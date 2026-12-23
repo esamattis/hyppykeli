@@ -13,12 +13,15 @@ export function FullscreenToggle() {
             setFullscreen(!!document.fullscreenElement);
             setFailed(false);
         };
+
         document.addEventListener("fullscreenchange", update);
         update();
         return () => document.removeEventListener("fullscreenchange", update);
     }, []);
 
-    if (!document.fullscreenEnabled) return null;
+    if (!document.fullscreenEnabled) {
+        return null;
+    }
 
     async function toggle() {
         setFailed(false);
@@ -28,7 +31,8 @@ export function FullscreenToggle() {
             } else {
                 await document.documentElement.requestFullscreen();
             }
-        } catch {
+        } catch (error) {
+            console.warn("Changing the full screen mode failed", error);
             setFailed(true);
         }
     }
@@ -36,6 +40,7 @@ export function FullscreenToggle() {
     const label = failed
         ? t("fullscreen.error")
         : t(fullscreen ? "fullscreen.exit" : "fullscreen.enter");
+
     return (
         <Button
             class="FullscreenToggle fullscreen-toggle p-2"

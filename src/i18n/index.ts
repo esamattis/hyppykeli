@@ -1,6 +1,6 @@
 import { english } from "#app/i18n/en.ts";
 import { finnish } from "#app/i18n/fi.ts";
-import { LANGUAGE } from "#app/i18n/language.ts";
+import { LANGUAGE, type Language } from "#app/i18n/language.ts";
 
 type Catalog = typeof english;
 export type TranslationKey = keyof Catalog;
@@ -14,14 +14,20 @@ export type TranslationCatalog = {
 
 type TranslationArgs<T> = T extends (...args: infer A) => string ? A : [];
 
-const catalogs = { en: english, fi: finnish };
+/** A translation is either plain text or a function of its arguments. */
+type Translations = {
+    [K in TranslationKey]:
+        | string
+        | ((...args: TranslationArgs<Catalog[K]>) => string);
+};
+
+const catalogs: Record<Language, Translations> = { en: english, fi: finnish };
 
 export function t<K extends TranslationKey>(
     key: K,
     ...args: TranslationArgs<Catalog[K]>
 ): string {
-    const value = catalogs[LANGUAGE.value][key] as
-        | string
-        | ((...args: unknown[]) => string);
+    const value: Translations[K] = catalogs[LANGUAGE.value][key];
+
     return typeof value === "function" ? value(...args) : value;
 }

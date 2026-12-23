@@ -35,6 +35,7 @@ const weatherKeys = {
     SS: "metar.weatherSS",
     FC: "metar.weatherFC",
 } as const;
+
 const cloudKeys = {
     FEW: "cloud.fewDescription",
     SCT: "cloud.scatteredDescription",
@@ -46,6 +47,7 @@ const cloudKeys = {
     SKC: "metar.skc",
     CLR: "metar.clr",
 } as const;
+
 const fixedKeys = {
     METAR: "metar.report",
     SPECI: "metar.special",
@@ -60,129 +62,297 @@ const fixedKeys = {
     "=": "metar.end",
 } as const;
 
-function describeGroup(code: string) {
-    const fixed = fixedKeys[code as keyof typeof fixedKeys];
-    if (fixed) return t(fixed);
-    if (/^CC[A-Z]$/.test(code)) return t("metar.correction");
-    let match;
-    if ((match = /^(\d{2})(\d{2})(\d{2})Z$/.exec(code))) {
-        return `${t("metar.day", String(Number(match[1])))} ${t("metar.utc", `${match[2]}:${match[3]}`)}`;
+function isKeyOf<Table extends object>(
+    table: Table,
+    key: string,
+): key is string & keyof Table {
+    return Object.hasOwn(table, key);
+}
+
+function joinParts(parts: string[]) {
+    return parts.filter(Boolean).join(" ");
+}
+
+function describeFixed(code: string) {
+    if (isKeyOf(fixedKeys, code)) {
+        return t(fixedKeys[code]);
     }
-    if (
-        (match = /^(\d{3}|VRB)(P?\d{2,3})(?:G(P?\d{2,3}))?(KT|MPS|KPH)$/.exec(
-            code,
-        ))
-    ) {
-        const unit =
-            match[4] === "KT"
-                ? t("metar.knots")
-                : match[4] === "MPS"
-                  ? "m/s"
-                  : "km/h";
-        const reading = (value: string) =>
-            `${value.startsWith("P") ? ">" : ""}${Number(value.replace(/^P/, ""))} ${unit}`;
-        return [
-            code === "00000" + match[4]
-                ? t("metar.calm")
-                : match[1] === "VRB"
-                  ? t("metar.variable")
-                  : t("metar.direction", String(Number(match[1]))),
-            t("metar.speed", reading(match[2] ?? "")),
-            match[3] ? t("metar.gust", reading(match[3])) : "",
-            t("metar.windFormat"),
-        ]
-            .filter(Boolean)
-            .join(" ");
+}
+
+function describeCorrection(code: string) {
+    if (/^CC[A-Z]$/.test(code)) {
+        return t("metar.correction");
     }
-    if ((match = /^(\d{3})V(\d{3})$/.exec(code)))
+}
+
+function describeTime(code: string) {
+    const match = /^(\d{2})(\d{2})(\d{2})Z$/.exec(code);
+    if (!match) {
+        return;
+    }
+
+    const day = t("metar.day", String(Number(match[1])));
+    const time = t("metar.utc", `${match[2]}:${match[3]}`);
+    return `${day} ${time}`;
+}
+
+function windUnit(unit: string | undefined) {
+    switch (unit) {
+        case "KT":
+            return t("metar.knots");
+        case "MPS":
+            return "m/s";
+        default:
+            return "km/h";
+    }
+}
+
+/** A `P` prefix means that the speed exceeds the reported value. */
+function windSpeed(value: string, unit: string) {
+    const prefix = value.startsWith("P") ? ">" : "";
+    return `${prefix}${Number(value.replace(/^P/, ""))} ${unit}`;
+}
+
+function windDirection(code: string, direction: string, unit: string) {
+    if (code === "00000" + unit) {
+        return t("metar.calm");
+    }
+
+    if (direction === "VRB") {
+        return t("metar.variable");
+    }
+
+    return t("metar.direction", String(Number(direction)));
+}
+
+function describeWind(code: string) {
+    const match = /^(\d{3}|VRB)(P?\d{2,3})(?:G(P?\d{2,3}))?(KT|MPS|KPH)$/.exec(
+        code,
+    );
+    if (!match) {
+        return;
+    }
+
+    const [, direction = "", speed = "", gust, unitCode = ""] = match;
+    const unit = windUnit(unitCode);
+
+    return joinParts([
+        windDirection(code, direction, unitCode),
+        t("metar.speed", windSpeed(speed, unit)),
+        gust ? t("metar.gust", windSpeed(gust, unit)) : "",
+        t("metar.windFormat"),
+    ]);
+}
+
+function describeVariation(code: string) {
+    const match = /^(\d{3})V(\d{3})$/.exec(code);
+    if (match) {
         return t("metar.variation", `${Number(match[1])}–${Number(match[2])}`);
-    if ((match = /^(\d{4})(NDV|NE|SE|SW|NW|N|E|S|W)?$/.exec(code))) {
-        const visibility =
-            match[1] === "9999"
-                ? t("metar.visibility10")
-                : match[1] === "0000"
-                  ? t("metar.visibility50")
-                  : t(
-                        "metar.visibility",
-                        `${Number(match[1])}${match[2] ? ` (${match[2]})` : ""}`,
-                    );
-        return [visibility, match[2] === "NDV" ? t("metar.ndv") : ""]
-            .filter(Boolean)
-            .join(" ");
     }
-    if (/^(?:\d+ )?[PM]?\d+(?:\/\d+)?SM$/.test(code))
+}
+
+function visibilityDistance(meters: string, direction: string | undefined) {
+    if (meters === "9999") {
+        return t("metar.visibility10");
+    }
+
+    if (meters === "0000") {
+        return t("metar.visibility50");
+    }
+
+    const suffix = direction ? ` (${direction})` : "";
+    return t("metar.visibility", `${Number(meters)}${suffix}`);
+}
+
+function describeVisibility(code: string) {
+    const match = /^(\d{4})(NDV|NE|SE|SW|NW|N|E|S|W)?$/.exec(code);
+    if (!match) {
+        return;
+    }
+
+    const [, meters = "", direction] = match;
+
+    return joinParts([
+        visibilityDistance(meters, direction),
+        direction === "NDV" ? t("metar.ndv") : "",
+    ]);
+}
+
+function describeMiles(code: string) {
+    if (/^(?:\d+ )?[PM]?\d+(?:\/\d+)?SM$/.test(code)) {
         return t("metar.miles", code.replace(/SM$/, ""));
-    if (/^R\d{2}[LCR]?\//.test(code)) return t("metar.rvr");
-    if (
-        (match =
-            /^(FEW|SCT|BKN|OVC|VV|NCD|NSC|SKC|CLR|\/{3})(\d{3}|\/{3})?(CB|TCU|\/{3})?$/.exec(
-                code,
-            ))
-    ) {
-        const key = cloudKeys[match[1] as keyof typeof cloudKeys];
-        return [
-            key ? t(key) : t("metar.unknownCover"),
-            match[1] === "///"
-                ? ""
-                : match[2] === "///"
-                  ? t("metar.unknownHeight")
-                  : match[2]
-                    ? t("metar.height", String(Number(match[2]) * 100))
-                    : "",
-            match[3] === "CB"
-                ? t("cloud.cumulonimbusDescription")
-                : match[3] === "TCU"
-                  ? t("metar.tcu")
-                  : match[3] === "///"
-                    ? t("metar.unknownType")
-                    : "",
-        ]
-            .filter(Boolean)
-            .join(" ");
     }
-    if ((match = /^(M?\d{2}|\/{2})\/(M?\d{2}|\/{2})?$/.exec(code))) {
-        const temperature = (value: string | undefined) =>
-            value && value !== "//"
-                ? String(Number(value.replace("M", "-")))
-                : "?";
-        return t(
-            "metar.temperature",
-            `${temperature(match[1])} / ${temperature(match[2])}`,
+}
+
+function describeRunwayRange(code: string) {
+    if (/^R\d{2}[LCR]?\//.test(code)) {
+        return t("metar.rvr");
+    }
+}
+
+function cloudCover(cover: string) {
+    return isKeyOf(cloudKeys, cover)
+        ? t(cloudKeys[cover])
+        : t("metar.unknownCover");
+}
+
+function cloudHeight(cover: string, height: string | undefined) {
+    if (cover === "///") {
+        return "";
+    }
+
+    if (height === "///") {
+        return t("metar.unknownHeight");
+    }
+
+    return height ? t("metar.height", String(Number(height) * 100)) : "";
+}
+
+function cloudType(type: string | undefined) {
+    switch (type) {
+        case "CB":
+            return t("cloud.cumulonimbusDescription");
+        case "TCU":
+            return t("metar.tcu");
+        case "///":
+            return t("metar.unknownType");
+        default:
+            return "";
+    }
+}
+
+function describeClouds(code: string) {
+    const match =
+        /^(FEW|SCT|BKN|OVC|VV|NCD|NSC|SKC|CLR|\/{3})(\d{3}|\/{3})?(CB|TCU|\/{3})?$/.exec(
+            code,
         );
+    if (!match) {
+        return;
     }
-    if (/^Q\d{4}$/.test(code))
+
+    const [, cover = "", height, type] = match;
+
+    return joinParts([
+        cloudCover(cover),
+        cloudHeight(cover, height),
+        cloudType(type),
+    ]);
+}
+
+function temperatureReading(value: string | undefined) {
+    if (!value || value === "//") {
+        return "?";
+    }
+
+    return String(Number(value.replace("M", "-")));
+}
+
+function describeTemperature(code: string) {
+    const match = /^(M?\d{2}|\/{2})\/(M?\d{2}|\/{2})?$/.exec(code);
+    if (!match) {
+        return;
+    }
+
+    const temperature = temperatureReading(match[1]);
+    const dewPoint = temperatureReading(match[2]);
+    return t("metar.temperature", `${temperature} / ${dewPoint}`);
+}
+
+function describePressure(code: string) {
+    if (/^Q\d{4}$/.test(code)) {
         return t("metar.pressure", String(Number(code.slice(1))));
-    if (/^A\d{4}$/.test(code))
-        return t("metar.inches", (Number(code.slice(1)) / 100).toFixed(2));
-    if (/^(FM|TL|AT)\d{4}$/.test(code)) return t("metar.trendTime");
-    const recent = code.startsWith("RE");
-    const intensity = /^[+-]/.test(code) ? code[0] : "";
-    const body = code.slice(recent ? 2 : intensity ? 1 : 0);
-    const pairs = body.match(/.{2}/g) ?? [];
-    if (
-        pairs.length &&
-        pairs.join("") === body &&
-        pairs.every((part) => part in weatherKeys)
-    ) {
-        return [
-            recent
-                ? t("metar.recent")
-                : intensity === "-"
-                  ? t("metar.light")
-                  : intensity === "+"
-                    ? t("metar.heavy")
-                    : /RA|DZ|SN|SG|PL|GR|GS|UP/.test(body) &&
-                        !body.startsWith("VC")
-                      ? t("metar.moderate")
-                      : "",
-            ...pairs.map((part) =>
-                t(weatherKeys[part as keyof typeof weatherKeys]),
-            ),
-        ]
-            .filter(Boolean)
-            .join(" ");
     }
+}
+
+function describeInches(code: string) {
+    if (/^A\d{4}$/.test(code)) {
+        return t("metar.inches", (Number(code.slice(1)) / 100).toFixed(2));
+    }
+}
+
+function describeTrendTime(code: string) {
+    if (/^(FM|TL|AT)\d{4}$/.test(code)) {
+        return t("metar.trendTime");
+    }
+}
+
+function weatherPrefix(recent: boolean, intensity: string, body: string) {
+    if (recent) {
+        return t("metar.recent");
+    }
+
+    if (intensity === "-") {
+        return t("metar.light");
+    }
+
+    if (intensity === "+") {
+        return t("metar.heavy");
+    }
+
+    const isPrecipitation = /RA|DZ|SN|SG|PL|GR|GS|UP/.test(body);
+    return isPrecipitation && !body.startsWith("VC") ? t("metar.moderate") : "";
+}
+
+/** Weather groups are an optional prefix followed by two-letter codes. */
+function describeWeather(code: string) {
+    const recent = code.startsWith("RE");
+    const intensity = /^[+-]/.test(code) ? code.slice(0, 1) : "";
+    const prefixLength = recent ? 2 : intensity.length;
+    const body = code.slice(prefixLength);
+
+    const pairs = body.match(/.{2}/g) ?? [];
+    const keys = pairs.flatMap((part) =>
+        isKeyOf(weatherKeys, part) ? [weatherKeys[part]] : [],
+    );
+    const known =
+        pairs.length > 0 &&
+        pairs.join("") === body &&
+        keys.length === pairs.length;
+    if (!known) {
+        return;
+    }
+
+    return joinParts([
+        weatherPrefix(recent, intensity, body),
+        ...keys.map((key) => t(key)),
+    ]);
+}
+
+/** Tried in order: the first description wins. */
+const groupDescribers = [
+    describeFixed,
+    describeCorrection,
+    describeTime,
+    describeWind,
+    describeVariation,
+    describeVisibility,
+    describeMiles,
+    describeRunwayRange,
+    describeClouds,
+    describeTemperature,
+    describePressure,
+    describeInches,
+    describeTrendTime,
+    describeWeather,
+];
+
+function describeGroup(code: string) {
+    for (const describe of groupDescribers) {
+        const description = describe(code);
+        if (description !== undefined) {
+            return description;
+        }
+    }
+
     return t("metar.unknown");
+}
+
+function isWholeNumber(code: string) {
+    return /^\d+$/.test(code);
+}
+
+function isMileFraction(code: string) {
+    return /^\d+\/\d+SM$/.test(code);
 }
 
 export function explainMetar(report: string) {
@@ -191,37 +361,42 @@ export function explainMetar(report: string) {
         .replace(/=$/, " =")
         .split(/\s+/)
         .filter(Boolean);
+
     let stationSeen = false;
     return tokens.flatMap((code, index) => {
-        if (tokens.slice(0, index).includes("RMK")) return [];
-        if (code === "RMK")
+        if (tokens.slice(0, index).includes("RMK")) {
+            return [];
+        }
+
+        if (code === "RMK") {
             return [
                 {
                     code: tokens.slice(index).join(" "),
                     description: t("metar.remarks"),
                 },
             ];
-        if (
-            !stationSeen &&
+        }
+
+        const looksLikeStation =
             /^[A-Z][A-Z0-9]{3}$/.test(code) &&
-            !["AUTO", "CAVOK"].includes(code)
-        ) {
+            !["AUTO", "CAVOK"].includes(code);
+        if (!stationSeen && looksLikeStation) {
             stationSeen = true;
             return [{ code, description: t("metar.station", code) }];
         }
-        if (
-            /^\d+$/.test(code) &&
-            /^\d+\/\d+SM$/.test(tokens[index + 1] ?? "")
-        ) {
-            return [
-                {
-                    code: `${code} ${tokens[index + 1]}`,
-                    description: describeGroup(`${code} ${tokens[index + 1]}`),
-                },
-            ];
+
+        // Statute miles such as `1 1/2SM` span two tokens.
+        const next = tokens[index + 1] ?? "";
+        if (isWholeNumber(code) && isMileFraction(next)) {
+            const group = `${code} ${next}`;
+            return [{ code: group, description: describeGroup(group) }];
         }
-        if (/^\d+\/\d+SM$/.test(code) && /^\d+$/.test(tokens[index - 1] ?? ""))
+
+        const previous = tokens[index - 1] ?? "";
+        if (isMileFraction(code) && isWholeNumber(previous)) {
             return [];
+        }
+
         return [{ code, description: describeGroup(code) }];
     });
 }

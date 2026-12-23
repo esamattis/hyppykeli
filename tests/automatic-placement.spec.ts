@@ -114,8 +114,9 @@ test("automatic placement checks every opening, including an interior jumper wit
             direction,
         });
         expect(start).not.toBeNull();
-        for (const opening of openings)
+        for (const opening of openings) {
             expect(opening.north).toBeGreaterThanOrEqual(50);
+        }
     }
 });
 

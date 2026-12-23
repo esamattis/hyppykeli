@@ -31,6 +31,42 @@ Importing a module must not start listeners or polling; `src/app/start.ts` does
 that. Import with the `#app/` alias and the file extension. Keep types in the
 module that owns them.
 
+## Code style
+
+Write code to be read, not to be short. `pnpm run lint` (oxlint) enforces the
+rules marked with (lint).
+
+- Always use braces, also for one-line `if` bodies (lint).
+- Separate logical steps with blank lines. Keep a guard next to the value it
+  checks.
+- No nested ternaries (lint). Use `if` with early returns, a `switch`, a lookup
+  object or a named function.
+- Do not shadow names (lint). Name the inner value for what it is, for example
+  `current` in a state updater.
+- Give long conditions and formulas a name through an intermediate constant or a
+  small function. Use `src/shared/angles.ts` for angle conversions.
+- Declare state and refs before the functions that use them.
+- Functions do one thing. Split hooks and components by responsibility instead
+  of letting them grow, but do not split simple, linear JSX just for length.
+- Do not repeat markup or calculations; extract a component or a helper.
+- Comments explain why, not what.
+- Do not swallow errors silently. Log unexpected ones with `console.warn` or
+  `console.error`, also when the UI shows a message or a fallback. Ignore only
+  expected, harmless failures such as an aborted request, and explain why in a
+  comment. Do not turn a failed request or invalid response into an empty value
+  without logging it.
+
+### Types
+
+- No type assertions: `as`, `<T>value`, non-null `!`, `any` and `@ts-ignore` are
+  denied (lint). `as const` is allowed. Do not disable these rules, and do not
+  use `z.custom<T>()` without a check, which is an assertion in disguise.
+- Parse data from outside the program with a Zod schema: API responses, storage
+  and URL parameters. Infer the type with `z.infer` instead of declaring it
+  twice.
+- For values created in our own code, use annotations, type parameters such as
+  `useState<T>()`, `satisfies`, type guards or `instanceof`. Zod is not needed.
+
 ## Styles
 
 Each component imports its own `Component.css`, which wraps its rules in
@@ -53,10 +89,12 @@ Run project scripts with `mise exec -- pnpm run <script>` (for example, `tsc`).
 
 - `dev`: Vite dev server.
 - `build`: production site into `dist`.
+- `lint`: oxlint, configured in `.oxlintrc.json`.
 - `tsc`: type check the app and the tests.
-- `test`: format, type check and run the Playwright tests. They start their own
-  servers on ports 8491 and 8492. A dev server already running on 8491 is reused,
-  and editing `src` during a run reloads pages under test.
+- `test`: format, lint, type check and run the Playwright tests. They start their
+  own servers on ports 8491 and 8492, with a separate Vite cache directory, so
+  `hyppykeli.service` can keep running on 8488. A dev server already running on
+  8491 is reused, and editing `src` during a run reloads pages under test.
 
 ## Local runtime
 

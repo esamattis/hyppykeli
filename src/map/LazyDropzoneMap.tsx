@@ -9,29 +9,39 @@ export function LazyDropzoneMap() {
     const [mapModule, setMapModule] = useState<
         typeof import("#app/map/DropzoneMap.tsx") | null
     >(null);
+
     const [failed, setFailed] = useState(false);
     const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
         let active = true;
         setFailed(false);
+
         async function load() {
             try {
                 // Await here: Vite wraps an attached .then() into its preload
                 // step, whose stylesheet errors the handler would not see.
                 const module = await import("#app/map/DropzoneMap.tsx");
-                if (active) setMapModule(module);
-            } catch {
-                if (active) setFailed(true);
+                if (active) {
+                    setMapModule(module);
+                }
+            } catch (error) {
+                console.error("Loading the dropzone map failed", error);
+                if (active) {
+                    setFailed(true);
+                }
             }
         }
+
         void load();
         return () => {
             active = false;
         };
     }, [attempt]);
 
-    if (mapModule) return <mapModule.DropzoneMap />;
+    if (mapModule) {
+        return <mapModule.DropzoneMap />;
+    }
 
     return (
         <section

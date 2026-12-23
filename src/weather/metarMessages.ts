@@ -12,37 +12,47 @@ const phenomena: { phenomenon: MetarPhenomenon; codes: string[] }[] = [
     { phenomenon: "mist", codes: ["BR"] },
 ];
 
+type ParsedMetar = ReturnType<typeof parseMETAR>;
+
+function getPhenomena({ weather }: ParsedMetar) {
+    return phenomena
+        .filter(({ codes }) =>
+            weather?.some(({ abbreviation }) => codes.includes(abbreviation)),
+        )
+        .map(({ phenomenon }) => phenomenon);
+}
+
+function getCloudLayers({ clouds }: ParsedMetar) {
+    if (!clouds) {
+        return [];
+    }
+
+    return clouds.map((cloud) => ({
+        metarCode: cloud.metarCode,
+        cumulonimbus: cloud.cumulonimbus,
+        amount: cloud.abbreviation,
+        base: cloud.altitude ?? NaN,
+        unit: "ft",
+    }));
+}
+
 export function parseMetarMessages(metars: string[]) {
     return metars.map((metar) => {
-        const m = parseMETAR(metar);
+        const parsed = parseMETAR(metar);
+
         const metarData: MetarData = {
-            time: new Date(m.time),
+            time: new Date(parsed.time),
             metar,
-            cbWithoutLayer: m.cbWithoutLayer,
-            phenomena: phenomena
-                .filter(({ codes }) =>
-                    m.weather?.some(({ abbreviation }) =>
-                        codes.includes(abbreviation),
-                    ),
-                )
-                .map(({ phenomenon }) => phenomenon),
+            cbWithoutLayer: parsed.cbWithoutLayer,
+            phenomena: getPhenomena(parsed),
             wind: {
-                gust: m.wind.gust ?? undefined,
-                speed: m.wind.speed ?? NaN,
-                direction: m.wind.direction ?? NaN,
-                unit: m.wind.unit.toLowerCase(),
+                gust: parsed.wind.gust ?? undefined,
+                speed: parsed.wind.speed ?? NaN,
+                direction: parsed.wind.direction ?? NaN,
+                unit: parsed.wind.unit.toLowerCase(),
             },
-            temperature: m.temperature ?? NaN,
-            clouds:
-                m.clouds?.map((cloud) => {
-                    return {
-                        metarCode: cloud.metarCode,
-                        cumulonimbus: cloud.cumulonimbus,
-                        amount: cloud.abbreviation,
-                        base: cloud.altitude ?? NaN,
-                        unit: "ft",
-                    };
-                }) ?? [],
+            temperature: parsed.temperature ?? NaN,
+            clouds: getCloudLayers(parsed),
         };
 
         return metarData;

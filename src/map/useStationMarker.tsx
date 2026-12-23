@@ -13,7 +13,12 @@ import {
 import { divIcon, marker } from "leaflet";
 import { render } from "preact";
 import { useEffect, useRef } from "preact/hooks";
-import type { Map as LeafletMap, Marker } from "leaflet";
+import type {
+    LatLngExpression,
+    LatLngLiteral,
+    Map as LeafletMap,
+    Marker,
+} from "leaflet";
 import type { RefObject } from "preact";
 
 /** Show the weather station, and fly to it when another view asks for it. */
@@ -26,21 +31,13 @@ export function useStationMarker(
     const stationCoordinates = STATION_COORDINATES.value;
     const focusRequest = MAP_FOCUS_REQUEST.value;
     const stationName = STATION_NAME.value;
-    const stationSourceLabel = t(
-        stationName?.endsWith("(Digitraffic)")
-            ? "map.fintrafficStation"
-            : "map.fmiStation",
-    );
-    const stationLabel = `${stationSourceLabel} - ${stationName?.replace(/\s*\((?:FMI|Digitraffic)\)$/, "") ?? ""}`;
+
+    const stationLabel = formatStationLabel(stationName);
     const landingCoordinates = LANDING_COORDINATES.value;
+
     const stationDistance =
         stationCoordinates && landingCoordinates
-            ? (
-                  coordinateDistance(stationCoordinates, [
-                      landingCoordinates.lat,
-                      landingCoordinates.lng,
-                  ]) / 1000
-              ).toFixed(1)
+            ? distanceInKilometres(stationCoordinates, landingCoordinates)
             : null;
 
     useEffect(() => {
@@ -49,46 +46,33 @@ export function useStationMarker(
             leafletRef.current !== leafletInstance ||
             !stationCoordinates ||
             !stationName
-        )
+        ) {
             return;
+        }
+
         const [lat, lng] = stationCoordinates.split(",").map(Number);
         if (
             lat === undefined ||
             lng === undefined ||
             !isValidPosition({ lat, lng })
-        )
+        ) {
             return;
-        const label = document.createElement("div");
-        const stationTitle = document.createElement("div");
-        stationTitle.textContent = stationLabel;
-        label.append(stationTitle);
-        if (stationDistance !== null) {
-            const distance = document.createElement("div");
-            distance.textContent = t("map.stationDistance", stationDistance);
-            label.append(distance);
         }
-        const iconContent = document.createElement("span");
-        render(<Icon name="weatherStation" size={18} />, iconContent);
-        const station = marker([lat, lng], {
-            icon: divIcon({
-                html: iconContent,
-                className: "weather-station-marker",
-                iconSize: [28, 28],
-                iconAnchor: [14, 14],
-                popupAnchor: [0, -14],
-            }),
-        })
-            .bindPopup(label, {
-                className: "weather-station-callout",
-            })
-            .addTo(leafletInstance);
-        station.getElement()?.setAttribute("aria-label", stationLabel);
-        stationMarkerRef.current = station;
+
+        const station = addStationMarker(
+            leafletInstance,
+            { lat, lng },
+            stationLabel,
+            createStationCallout(stationLabel, stationDistance),
+        );
+
+        stationMarkerRef.current = station.marker;
         return () => {
-            if (stationMarkerRef.current === station)
+            if (stationMarkerRef.current === station.marker) {
                 stationMarkerRef.current = null;
+            }
+
             station.remove();
-            render(null, iconContent);
         };
     }, [
         leafletInstance,
@@ -104,25 +88,112 @@ export function useStationMarker(
             !focusRequest ||
             !leafletInstance ||
             leafletRef.current !== leafletInstance
-        )
+        ) {
             return;
-        leafletInstance.closePopup();
-        leafletInstance.once("moveend", () => {
-            if (
-                leafletRef.current === leafletInstance &&
-                leafletInstance.getCenter().equals(focusRequest, 1e-8)
-            )
-                stationMarkerRef.current?.openPopup();
+        }
+
+        flyToStation(leafletInstance, focusRequest, {
+            isCurrent: () => leafletRef.current === leafletInstance,
+            onArrive: () => stationMarkerRef.current?.openPopup(),
         });
-        leafletInstance.flyTo(
-            focusRequest,
-            Math.max(15, leafletInstance.getZoom()),
-            {
-                animate: !matchMedia("(prefers-reduced-motion: reduce)")
-                    .matches,
-                duration: 0.8,
-            },
-        );
+
         MAP_FOCUS_REQUEST.value = null;
     }, [leafletInstance, focusRequest]);
+}
+
+function formatStationLabel(stationName: string | null | undefined) {
+    const sourceLabel = t(
+        stationName?.endsWith("(Digitraffic)")
+            ? "map.fintrafficStation"
+            : "map.fmiStation",
+    );
+
+    const shortName =
+        stationName?.replace(/\s*\((?:FMI|Digitraffic)\)$/, "") ?? "";
+
+    return `${sourceLabel} - ${shortName}`;
+}
+
+/** Distance from the station to the landing area, with one decimal. */
+function distanceInKilometres(
+    stationCoordinates: string,
+    landing: LatLngLiteral,
+) {
+    const metres = coordinateDistance(stationCoordinates, [
+        landing.lat,
+        landing.lng,
+    ]);
+
+    return (metres / 1000).toFixed(1);
+}
+
+function createStationCallout(title: string, distanceKm: string | null) {
+    const content = document.createElement("div");
+    const heading = document.createElement("div");
+    heading.textContent = title;
+    content.append(heading);
+    if (distanceKm !== null) {
+        const distance = document.createElement("div");
+        distance.textContent = t("map.stationDistance", distanceKm);
+        content.append(distance);
+    }
+
+    return content;
+}
+
+function addStationMarker(
+    leafletMap: LeafletMap,
+    position: LatLngLiteral,
+    label: string,
+    callout: HTMLElement,
+) {
+    const iconContent = document.createElement("span");
+    render(<Icon name="weatherStation" size={18} />, iconContent);
+
+    const station = marker(position, {
+        icon: divIcon({
+            html: iconContent,
+            className: "weather-station-marker",
+            iconSize: [28, 28],
+            iconAnchor: [14, 14],
+            popupAnchor: [0, -14],
+        }),
+    })
+        .bindPopup(callout, {
+            className: "weather-station-callout",
+        })
+        .addTo(leafletMap);
+
+    station.getElement()?.setAttribute("aria-label", label);
+
+    return {
+        marker: station,
+        remove() {
+            station.remove();
+            render(null, iconContent);
+        },
+    };
+}
+
+/** Fly to the requested position, then report if the map arrived there. */
+function flyToStation(
+    leafletMap: LeafletMap,
+    target: LatLngExpression,
+    { isCurrent, onArrive }: { isCurrent: () => boolean; onArrive: () => void },
+) {
+    leafletMap.closePopup();
+
+    leafletMap.once("moveend", () => {
+        // Check first: removing the map can also end a movement.
+        if (isCurrent() && leafletMap.getCenter().equals(target, 1e-8)) {
+            onArrive();
+        }
+    });
+
+    const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+    leafletMap.flyTo(target, Math.max(15, leafletMap.getZoom()), {
+        animate: !reducedMotion.matches,
+        duration: 0.8,
+    });
 }

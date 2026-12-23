@@ -5,6 +5,7 @@ import { ANIMATIONS_RUNNING } from "#app/state/animations.ts";
 import { FromNow } from "#app/shared/FromNow.tsx";
 import { Help } from "#app/shared/Help.tsx";
 import { isNullish } from "#app/shared/values.ts";
+import { normalizeDegrees } from "#app/shared/angles.ts";
 import { t } from "#app/i18n/index.ts";
 import { LANGUAGE } from "#app/i18n/language.ts";
 import {
@@ -47,6 +48,8 @@ const INSTRUCTOR_WIND_SPEED = 11;
 const MAX_WIND_SPEED = 11.9;
 const COMPASS_BOUNCE_GUST = 12;
 const COMPASS_SPIN_GUST = 14;
+const HISTORY_MS = 60 * 60 * 1000;
+const ANIMATION_MS = 3000;
 const LIMIT_COLOR = "var(--color-danger)";
 
 /**
@@ -76,18 +79,21 @@ function convertRange(
 function calculateNeedleLength(gust: number): number {
     if (gust == 0) {
         return MIN_NEEDLE_LENGTH;
-    } else if (gust <= STUDENT_WIND_SPEED) {
-        return Math.max(
+    }
+
+    if (gust <= STUDENT_WIND_SPEED) {
+        const length = convertRange(
+            gust,
+            0,
+            STUDENT_WIND_SPEED,
             MIN_NEEDLE_LENGTH,
-            convertRange(
-                gust,
-                0,
-                STUDENT_WIND_SPEED,
-                MIN_NEEDLE_LENGTH,
-                STUDENT_LIMIT_LENGTH,
-            ),
+            STUDENT_LIMIT_LENGTH,
         );
-    } else if (gust <= INSTRUCTOR_WIND_SPEED) {
+
+        return Math.max(MIN_NEEDLE_LENGTH, length);
+    }
+
+    if (gust <= INSTRUCTOR_WIND_SPEED) {
         return convertRange(
             gust,
             STUDENT_WIND_SPEED,
@@ -95,7 +101,9 @@ function calculateNeedleLength(gust: number): number {
             STUDENT_LIMIT_LENGTH,
             INSTRUCTOR_LIMIT_LENGTH,
         );
-    } else if (gust <= MAX_WIND_SPEED) {
+    }
+
+    if (gust <= MAX_WIND_SPEED) {
         return convertRange(
             gust,
             INSTRUCTOR_WIND_SPEED,
@@ -103,9 +111,41 @@ function calculateNeedleLength(gust: number): number {
             INSTRUCTOR_LIMIT_LENGTH,
             MAX_NEEDLE_LENGTH,
         );
-    } else {
-        return MAX_NEEDLE_LENGTH;
     }
+
+    return MAX_NEEDLE_LENGTH;
+}
+
+/** Whether the compass is on screen in a visible tab. */
+function useCompassRunning(
+    compassRef: RefObject<HTMLDivElement>,
+    floating: boolean,
+) {
+    const [running, setRunning] = useState(false);
+
+    useEffect(() => {
+        const compass = compassRef.current;
+        if (!compass || floating) {
+            return;
+        }
+
+        let visible = false;
+        const update = () => setRunning(visible && !document.hidden);
+
+        const observer = new IntersectionObserver(([entry]) => {
+            visible = entry?.isIntersecting ?? false;
+            update();
+        });
+
+        observer.observe(compass);
+        document.addEventListener("visibilitychange", update);
+        return () => {
+            observer.disconnect();
+            document.removeEventListener("visibilitychange", update);
+        };
+    }, [floating]);
+
+    return running;
 }
 
 export function Compass({
@@ -115,45 +155,208 @@ export function Compass({
 }: { floating?: boolean; id?: string; showControls?: boolean } = {}) {
     const animated = !floating && COMPASS_ANIMATION_ENABLED.value;
     const compassRef = useRef<HTMLDivElement>(null);
-    const [running, setRunning] = useState(false);
-    useEffect(() => {
-        const compass = compassRef.current;
-        if (!compass || floating) return;
-        let visible = false;
-        const update = () => setRunning(visible && !document.hidden);
-        const observer = new IntersectionObserver(([entry]) => {
-            visible = entry?.isIntersecting ?? false;
-            update();
-        });
-        observer.observe(compass);
-        document.addEventListener("visibilitychange", update);
-        return () => {
-            observer.disconnect();
-            document.removeEventListener("visibilitychange", update);
-        };
-    }, [floating]);
+    const running = useCompassRunning(compassRef, floating);
+
     const active = running && ANIMATIONS_RUNNING.value;
 
-    const circle = INSTRUCTOR_LIMIT_LENGTH;
-    const studentCircle = STUDENT_LIMIT_LENGTH;
     const latestObservation = LATEST_OBSERVATION.value;
     const latestGust = latestObservation?.gust ?? 0;
     const bouncing = animated && latestGust >= COMPASS_BOUNCE_GUST;
     const spinning = animated && latestGust > COMPASS_SPIN_GUST;
+
     const observation = floating
         ? HOVERED_OBSERVATION.value
         : latestObservation;
+
     const history = getHistoryObservations();
 
     if (floating && !observation) {
         return null;
     }
 
-    // prettier-ignore
-    return <div ref={compassRef} id={id ?? (floating ? "hovered-compass" : "compass")} class={cx("Compass", ["compass", floating && "floating", animated && "animations-enabled", animated && active && "animations-running"].filter(Boolean).join(" "))}><svg class={[bouncing && "bouncing", spinning && "spinning"].filter(Boolean).join(" ")} viewBox="0 0 400 400" xmlns="http://www.w3.org/2000/svg">{/* Circle for compass outline */}<circle class="compass-outer-ring" cx="200" cy="200" r={circle} stroke={LIMIT_COLOR} stroke-width="10" fill="none" /><circle cx="200" cy="200" r={studentCircle} stroke="var(--color-warning)" stroke-width="10" fill="none" />{/* Directions Text */}<text x="200" y="40" class="font-bold font-monospace text-px-40" text-anchor="middle" fill="var(--color-text)">N</text><text x="20" y="210" class="font-bold font-monospace text-px-40" text-anchor="middle" fill="var(--color-text)">W</text><text x="200" y="390" class="font-bold font-monospace text-px-40" text-anchor="middle" fill="var(--color-text)">S</text><text x="380" y="210" class="font-bold font-monospace text-px-40" text-anchor="middle" fill="var(--color-text)">E</text>{LANGUAGE.value === "fi" && <g class="compass-intercardinal"><text class="font-monospace text-px-12" x="327" y="73">koillinen</text><text class="font-monospace text-px-12" x="327" y="327">kaakko</text><text class="font-monospace text-px-12" x="73" y="327">lounas</text><text class="font-monospace text-px-12" x="73" y="73">luode</text></g>}<HistoryNeedles observations={history} /><GustNeedle observation={observation} history={floating} animation={animated ? history : undefined} paused={!active} /><text x="200" y="170" text-anchor="middle" fill="var(--color-text)" class="compass-observations-gust text-px-24 font-bold">{observation ? (observation.gust ?? "-") + " m/s" : ""}</text><text x="200" y="240" text-anchor="middle" fill="var(--color-text)" class="compass-observations-speed text-px-20">{observation ? observation.speed + " m/s" : ""}</text></svg>{!floating && showControls && <div class="compass-controls mt-3"><CheckboxField class="compass-animation-toggle text-rem-0-8" label={t("compass.animation")} checked={animated} onCheckedChange={(enabled) => {
-                        COMPASS_ANIMATION_ENABLED.value = enabled;
-                        localStorage.setItem("compass-animation", String(enabled));
-                    }} /><div class="summary-time text-rem-0-85">{observation && <FromNow date={observation.time} />}</div><Help><CompassHelp /></Help></div>}</div>;
+    const defaultId = floating ? "hovered-compass" : "compass";
+
+    const compassClass = cx(
+        "compass",
+        floating && "floating",
+        animated && "animations-enabled",
+        animated && active && "animations-running",
+    );
+
+    const svgClass = cx(bouncing && "bouncing", spinning && "spinning");
+
+    return (
+        <div
+            ref={compassRef}
+            id={id ?? defaultId}
+            class={cx("Compass", compassClass)}
+        >
+            <svg
+                class={svgClass}
+                viewBox="0 0 400 400"
+                xmlns="http://www.w3.org/2000/svg"
+            >
+                <CompassDial />
+                <HistoryNeedles observations={history} />
+                <GustNeedle
+                    observation={observation}
+                    history={floating}
+                    animation={animated ? history : undefined}
+                    paused={!active}
+                />
+                <CompassReadings observation={observation} />
+            </svg>
+            {!floating && showControls && (
+                <CompassControls
+                    animated={animated}
+                    observation={observation}
+                />
+            )}
+        </div>
+    );
+}
+
+const CARDINAL_CLASS = "font-bold font-monospace text-px-40";
+
+/** The limit circles and direction labels. */
+function CompassDial() {
+    return (
+        <>
+            {/* Circle for compass outline */}
+            <circle
+                class="compass-outer-ring"
+                cx="200"
+                cy="200"
+                r={INSTRUCTOR_LIMIT_LENGTH}
+                stroke={LIMIT_COLOR}
+                stroke-width="10"
+                fill="none"
+            />
+            <circle
+                cx="200"
+                cy="200"
+                r={STUDENT_LIMIT_LENGTH}
+                stroke="var(--color-warning)"
+                stroke-width="10"
+                fill="none"
+            />
+            {/* Directions Text */}
+            <text
+                x="200"
+                y="40"
+                class={CARDINAL_CLASS}
+                text-anchor="middle"
+                fill="var(--color-text)"
+            >
+                N
+            </text>
+            <text
+                x="20"
+                y="210"
+                class={CARDINAL_CLASS}
+                text-anchor="middle"
+                fill="var(--color-text)"
+            >
+                W
+            </text>
+            <text
+                x="200"
+                y="390"
+                class={CARDINAL_CLASS}
+                text-anchor="middle"
+                fill="var(--color-text)"
+            >
+                S
+            </text>
+            <text
+                x="380"
+                y="210"
+                class={CARDINAL_CLASS}
+                text-anchor="middle"
+                fill="var(--color-text)"
+            >
+                E
+            </text>
+            {LANGUAGE.value === "fi" && (
+                <g class="compass-intercardinal">
+                    <text class="font-monospace text-px-12" x="327" y="73">
+                        koillinen
+                    </text>
+                    <text class="font-monospace text-px-12" x="327" y="327">
+                        kaakko
+                    </text>
+                    <text class="font-monospace text-px-12" x="73" y="327">
+                        lounas
+                    </text>
+                    <text class="font-monospace text-px-12" x="73" y="73">
+                        luode
+                    </text>
+                </g>
+            )}
+        </>
+    );
+}
+
+function CompassReadings({
+    observation,
+}: {
+    observation: WeatherData | undefined;
+}) {
+    const gust = observation ? (observation.gust ?? "-") + " m/s" : "";
+    const speed = observation ? observation.speed + " m/s" : "";
+
+    return (
+        <>
+            <text
+                x="200"
+                y="170"
+                text-anchor="middle"
+                fill="var(--color-text)"
+                class="compass-observations-gust text-px-24 font-bold"
+            >
+                {gust}
+            </text>
+            <text
+                x="200"
+                y="240"
+                text-anchor="middle"
+                fill="var(--color-text)"
+                class="compass-observations-speed text-px-20"
+            >
+                {speed}
+            </text>
+        </>
+    );
+}
+
+function setAnimationEnabled(enabled: boolean) {
+    COMPASS_ANIMATION_ENABLED.value = enabled;
+    localStorage.setItem("compass-animation", String(enabled));
+}
+
+function CompassControls({
+    animated,
+    observation,
+}: {
+    animated: boolean;
+    observation: WeatherData | undefined;
+}) {
+    return (
+        <div class="compass-controls mt-3">
+            <CheckboxField
+                class="compass-animation-toggle text-rem-0-8"
+                label={t("compass.animation")}
+                checked={animated}
+                onCheckedChange={setAnimationEnabled}
+            />
+            <div class="summary-time text-rem-0-85">
+                {observation && <FromNow date={observation.time} />}
+            </div>
+            <Help>
+                <CompassHelp />
+            </Help>
+        </div>
+    );
 }
 
 function CompassHelp() {
@@ -202,24 +405,34 @@ function NeedlePolygon(props: {
     const timeline = useMemo(() => needleKeyframes(frames), [animationKey]);
     const polygonRef = useRef<SVGPolygonElement>(null);
     const animationsRef: RefObject<Animation[]> = useRef([]);
+
     useLayoutEffect(() => {
         const polygon = polygonRef.current;
-        if (!polygon || !timeline) return;
-        const options = { duration: 3000, iterations: Infinity };
+        if (!polygon || !timeline) {
+            return;
+        }
+
+        const options = { duration: ANIMATION_MS, iterations: Infinity };
+
         const animations = [
             polygon.animate(timeline.transforms, options),
             polygon.animate(timeline.colors, options),
         ];
+
         animationsRef.current = animations;
         return () => {
             animations.forEach((animation) => animation.cancel());
             animationsRef.current = [];
         };
     }, [timeline]);
+
     useLayoutEffect(() => {
         for (const animation of animationsRef.current ?? []) {
-            if (props.paused) animation.pause();
-            else animation.play();
+            if (props.paused) {
+                animation.pause();
+            } else {
+                animation.play();
+            }
         }
     }, [props.paused, timeline]);
 
@@ -238,42 +451,70 @@ function NeedlePolygon(props: {
     );
 }
 
+/** Continuous rotation angles that always turn the shortest way. */
+function needleRotations(
+    first: CompassWindSample,
+    frames: CompassWindSample[],
+) {
+    let angle = first.direction - 180;
+
+    return frames.map((frame) => {
+        // Take the shortest path, including when the direction crosses north.
+        const turn =
+            normalizeDegrees(frame.direction - 180 - angle + 540) - 180;
+        angle += turn;
+
+        return angle;
+    });
+}
+
+/** Append the frames before the last one in reverse order. */
+function retrace(values: number[], mirror: (value: number) => number) {
+    const backwards = values.slice(0, -1).toReversed().map(mirror);
+    return [...values, ...backwards];
+}
+
 function needleKeyframes(frames: CompassWindSample[]) {
     const first = frames[0];
     const last = frames.at(-1);
     const span = first && last ? last.time.getTime() - first.time.getTime() : 0;
-    if (!first || frames.length < 2 || span <= 0) return null;
-    let angle = first.direction - 180;
-    const rotations = frames.map((frame) => {
-        // Take the shortest path, including when the direction crosses north.
-        angle +=
-            ((((frame.direction - 180 - angle + 540) % 360) + 360) % 360) - 180;
-        return angle;
-    });
-    const lengths = frames.map((frame) => calculateNeedleLength(frame.gust));
-    const times = frames.map(
+    if (!first || frames.length < 2 || span <= 0) {
+        return null;
+    }
+
+    const forwardTimes = frames.map(
         (frame) => ((frame.time.getTime() - first.time.getTime()) / span) * 0.5,
     );
+
     // Retrace every reading so the loop never shortcuts back to the start.
-    for (let index = frames.length - 2; index >= 0; index--) {
-        rotations.push(rotations[index] ?? angle);
-        lengths.push(lengths[index] ?? MIN_NEEDLE_LENGTH);
-        times.push(1 - (times[index] ?? 0));
-    }
+    const rotations = retrace(needleRotations(first, frames), (value) => value);
+    const lengths = retrace(
+        frames.map((frame) => calculateNeedleLength(frame.gust)),
+        (value) => value,
+    );
+    const times = retrace(forwardTimes, (time) => 1 - time);
+
     const bouncedRotations = bounceKeyframes(rotations, times);
     const bouncedLengths = bounceKeyframes(lengths, times);
+
     const colors = needleColorKeyframes(
         bouncedLengths.values,
         bouncedLengths.times,
     );
+
     return {
         // Scaling a fixed polygon keeps its base and tip widths unchanged,
         // while moving its tip exactly as the previous geometry animation did.
-        transforms: bouncedRotations.values.map((rotation, index) => ({
-            transform: `rotate(${rotation}deg) scaleY(${(bouncedLengths.values[index] ?? MIN_NEEDLE_LENGTH) / MIN_NEEDLE_LENGTH})`,
-            offset: bouncedRotations.times[index],
-            easing: "cubic-bezier(0.2, 0, 0.2, 1)",
-        })),
+        transforms: bouncedRotations.values.map((rotation, index) => {
+            const length = bouncedLengths.values[index] ?? MIN_NEEDLE_LENGTH;
+            const scale = length / MIN_NEEDLE_LENGTH;
+
+            return {
+                transform: `rotate(${rotation}deg) scaleY(${scale})`,
+                offset: bouncedRotations.times[index],
+                easing: "cubic-bezier(0.2, 0, 0.2, 1)",
+            };
+        }),
         colors: colors.values.map((fill, index) => ({
             fill,
             offset: colors.times[index],
@@ -292,18 +533,26 @@ function bounceKeyframes(values: number[], times: number[]) {
         const endTime = times[index] ?? startTime;
         const delta = end - start;
         bounced.values.push(end + delta * 0.12, end - delta * 0.03, end);
+
         bounced.times.push(
             startTime + (endTime - startTime) * 0.65,
             startTime + (endTime - startTime) * 0.85,
             endTime,
         );
     }
+
     return bounced;
 }
 
 function needleColor(length: number) {
-    if (length >= INSTRUCTOR_LIMIT_LENGTH) return LIMIT_COLOR;
-    if (length >= STUDENT_LIMIT_LENGTH) return "var(--color-warning)";
+    if (length >= INSTRUCTOR_LIMIT_LENGTH) {
+        return LIMIT_COLOR;
+    }
+
+    if (length >= STUDENT_LIMIT_LENGTH) {
+        return "var(--color-warning)";
+    }
+
     return "var(--color-success)";
 }
 
@@ -312,13 +561,27 @@ function needleAnimationTime(progress: number) {
     let low = 0;
     let high = 1;
     for (let index = 0; index < 30; index++) {
-        const t = (low + high) / 2;
-        const value = t * t * (3 - 2 * t);
-        if (value < progress) low = t;
-        else high = t;
+        const middle = (low + high) / 2;
+        const value = middle * middle * (3 - 2 * middle);
+        if (value < progress) {
+            low = middle;
+        } else {
+            high = middle;
+        }
     }
-    const t = (low + high) / 2;
-    return 0.6 * t * (1 - t) + t * t * t;
+
+    const u = (low + high) / 2;
+    return 0.6 * u * (1 - u) + u * u * u;
+}
+
+/** Limit lengths strictly between two lengths, in the order they are passed. */
+function limitCrossings(start: number, end: number) {
+    return [STUDENT_LIMIT_LENGTH, INSTRUCTOR_LIMIT_LENGTH]
+        .filter(
+            (length) =>
+                length > Math.min(start, end) && length < Math.max(start, end),
+        )
+        .sort((a, b) => (end > start ? a - b : b - a));
 }
 
 /**
@@ -330,33 +593,31 @@ function needleColorKeyframes(lengths: number[], times: number[]) {
         values: lengths.slice(0, 1).map(needleColor),
         times: times.slice(0, 1),
     };
+
     for (let index = 1; index < lengths.length; index++) {
         const start = lengths[index - 1] ?? 0;
         const end = lengths[index] ?? start;
         const startTime = times[index - 1] ?? 0;
         const endTime = times[index] ?? startTime;
-        const crossings = [STUDENT_LIMIT_LENGTH, INSTRUCTOR_LIMIT_LENGTH]
-            .filter(
-                (length) =>
-                    length > Math.min(start, end) &&
-                    length < Math.max(start, end),
-            )
-            .sort((a, b) => (end > start ? a - b : b - a));
-        const boundaries = [start, ...crossings, end];
+
+        const boundaries = [start, ...limitCrossings(start, end), end];
         for (let boundary = 0; boundary < boundaries.length - 1; boundary++) {
             const length = boundaries[boundary] ?? start;
             const next = boundaries[boundary + 1] ?? end;
             const color = needleColor((length + next) / 2);
-            if (color === colors.values.at(-1)) continue;
+            if (color === colors.values.at(-1)) {
+                continue;
+            }
+
             const progress =
                 end === start ? 0 : (length - start) / (end - start);
+            const offset = needleAnimationTime(progress);
+
             colors.values.push(color);
-            colors.times.push(
-                startTime +
-                    (endTime - startTime) * needleAnimationTime(progress),
-            );
+            colors.times.push(startTime + (endTime - startTime) * offset);
         }
     }
+
     colors.values.push(needleColor(lengths.at(-1) ?? 0));
     colors.times.push(times.at(-1) ?? 1);
     return colors;
@@ -420,7 +681,7 @@ function getHistoryObservations(): CompassWindSample[] {
             }
 
             const age = Date.now() - obs.time.getTime();
-            if (age < 0 || age > 3600000) {
+            if (age < 0 || age > HISTORY_MS) {
                 return [];
             }
 

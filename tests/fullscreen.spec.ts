@@ -2,8 +2,9 @@ import { test, expect } from "@playwright/test";
 
 test.beforeEach(async ({ page, baseURL }) => {
     await page.route("**/*", (route) => {
-        if (new URL(route.request().url()).origin !== new URL(baseURL).origin)
+        if (new URL(route.request().url()).origin !== new URL(baseURL).origin) {
             return route.abort();
+        }
         return route.continue();
     });
     await page.addInitScript(() => localStorage.setItem("language", "en"));

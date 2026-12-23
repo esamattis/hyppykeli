@@ -1,83 +1,51 @@
+import { z } from "zod";
 import {
     CACHE_POLICIES,
     ROAD_OBSERVATION_CACHE,
     roadHistoryCache,
 } from "#app/weather/providers/cachePolicies.ts";
 import { fetchJSON } from "#app/shared/fetchJSON.ts";
+import { parseElements } from "#app/shared/values.ts";
 import type { WeatherData } from "#app/weather/types.ts";
 
-interface RoadSensorValue {
-    id: number;
-    stationId: number;
-    name: string;
-    shortName: string;
-    measuredTime: string;
-    value: number;
-    unit: string;
-}
+const sensorValueSchema = z.object({
+    id: z.number(),
+    name: z.string(),
+    measuredTime: z.string(),
+    value: z.number().nullish(),
+});
 
-export interface RoadStationObservations {
-    id: number;
-    dataUpdatedTime: string;
-    sensorValues: RoadSensorValue[];
-}
+type RoadSensorValue = z.infer<typeof sensorValueSchema>;
 
-export interface RoadStationHistory {
-    id: string;
-    dataUpdatedTime: string;
-    values: RoadStationHistoryValue[];
-}
+const historyValueSchema = z.object({
+    id: z.number(),
+    measuredTime: z.string(),
+    value: z.number().nullish(),
+});
 
-interface RoadStationHistoryValue {
-    id: number;
-    stationId: number;
-    measuredTime: string;
-    value: number;
-}
+// Sensor and history values are checked one by one where they are read, so
+// that a bad one does not reject the whole response.
+const roadObservationsSchema = z.looseObject({
+    dataUpdatedTime: z.string(),
+    sensorValues: z.array(z.unknown()),
+});
 
-interface RoadStationInfoDetailed {
-    type: string;
-    id: number;
-    geometry: {
-        type: string;
-        coordinates: [number, number, number];
-    };
-    properties: {
-        id: number;
-        name: string;
-        collectionStatus: string;
-        state: string | null;
-        dataUpdatedTime: string;
-        collectionInterval: number;
-        names: {
-            fi: string;
-            sv: string;
-            en: string;
-        };
-        roadAddress: {
-            roadNumber: number;
-            roadSection: number;
-            distanceFromRoadSectionStart: number;
-            carriageway: string;
-            side: string;
-            contractArea: string;
-            contractAreaCode: number;
-        };
-        liviId: string;
-        country: string | null;
-        startTime: string;
-        repairMaintenanceTime: string | null;
-        annualMaintenanceTime: string | null;
-        purpose: string | null;
-        municipality: string;
-        municipalityCode: number;
-        province: string;
-        provinceCode: number;
-        stationType: string;
-        master: boolean;
-        sensors: number[];
-    };
-}
+const roadHistorySchema = z.looseObject({
+    values: z.array(z.unknown()),
+});
+
+const roadStationInfoSchema = z.looseObject({
+    geometry: z.looseObject({ coordinates: z.array(z.unknown()) }),
+    properties: z.looseObject({
+        names: z.looseObject({ fi: z.string() }),
+    }),
+});
+
+export type RoadStationObservations = z.infer<typeof roadObservationsSchema>;
+
+export type RoadStationHistory = z.infer<typeof roadHistorySchema>;
+
+const HEADERS = { "Digitraffic-User": "hyppykeli.fi" };
 
 export async function fetchRoadStationInfo(
     roadsid: string,
@@ -85,25 +53,142 @@ export async function fetchRoadStationInfo(
     signal?: AbortSignal,
     forceFetch: boolean = false,
 ) {
-    const data: RoadStationInfoDetailed | undefined = await fetchJSON(
+    const data = await fetchJSON(
         `https://tie.digitraffic.fi/api/weather/v1/stations/${roadsid}`,
         {
-            headers: { "Digitraffic-User": "hyppykeli.fi" },
+            headers: HEADERS,
             cacheOnly,
             signal,
             forceFetch,
-            validate: (data) =>
-                Array.isArray(data?.geometry?.coordinates) &&
-                typeof data?.properties?.names?.fi === "string",
-            cache: CACHE_POLICIES.stationMetadata,
+            cache: {
+                ...CACHE_POLICIES.stationMetadata,
+                schema: roadStationInfoSchema,
+            },
         },
     );
-    if (!data) return;
+    if (!data) {
+        return;
+    }
 
     return {
         coordinates: `${data.geometry.coordinates[1]},${data.geometry.coordinates[0]}`,
         name: data.properties.names.fi + " (Digitraffic)",
     };
+}
+
+interface RequestOptions {
+    cacheOnly: boolean;
+    signal: AbortSignal | undefined;
+    forceFetch: boolean;
+}
+
+function fetchRoadHistory(
+    roadsid: string,
+    obsStartTime: Date,
+    options: RequestOptions,
+) {
+    const params = new URLSearchParams({
+        from: obsStartTime.toISOString(),
+        to: new Date().toISOString(),
+    });
+
+    return fetchJSON(
+        // `https://tie.digitraffic.fi/api/beta/weather-history-data/${roadsid}?` +
+        `https://tie.digitraffic.fi/api/weather/v1/stations/${roadsid}/data/history?${params}`,
+        {
+            ...options,
+            headers: HEADERS,
+            cache: {
+                ...roadHistoryCache(roadsid, obsStartTime),
+                schema: roadHistorySchema,
+            },
+        },
+    );
+}
+
+function fetchLatestObservations(roadsid: string, options: RequestOptions) {
+    return fetchJSON(
+        `https://tie.digitraffic.fi/api/weather/v1/stations/${roadsid}/data`,
+        {
+            ...options,
+            headers: HEADERS,
+            cache: {
+                ...ROAD_OBSERVATION_CACHE,
+                schema: roadObservationsSchema,
+            },
+        },
+    );
+}
+
+function findSensors(data: RoadStationObservations) {
+    const sensors = parseElements(
+        data.sensorValues,
+        sensorValueSchema,
+        "road station sensor values",
+    );
+
+    const find = (name: string): RoadSensorValue | undefined =>
+        sensors.find((sensor) => sensor.name === name);
+
+    return {
+        gust: find("MAKSIMITUULI"),
+        wind: find("KESKITUULI"),
+        windDirection: find("TUULENSUUNTA"),
+        temperature: find("ILMA"),
+        dewPoint: find("KASTEPISTE"),
+    };
+}
+
+type RoadSensors = ReturnType<typeof findSensors>;
+
+function currentObservation(
+    data: RoadStationObservations,
+    sensors: RoadSensors,
+): WeatherData {
+    return {
+        source: "roads",
+        speed: sensors.wind?.value ?? undefined,
+        gust: sensors.gust?.value ?? undefined,
+        direction: sensors.windDirection?.value ?? undefined,
+        temperature: sensors.temperature?.value ?? undefined,
+        dewPoint: sensors.dewPoint?.value ?? undefined,
+        time: new Date(data.dataUpdatedTime),
+    };
+}
+
+/** One observation per gust value, newest first. */
+function historyObservations(
+    history: RoadStationHistory,
+    sensors: RoadSensors,
+    gustId: number,
+): WeatherData[] {
+    const values = parseElements(
+        history.values,
+        historyValueSchema,
+        "road station history values",
+    );
+    const gusts = values.filter((value) => value.id === gustId);
+
+    const observations = gusts.map((gust): WeatherData => {
+        const simultaneous = values.filter(
+            (value) => value.measuredTime === gust.measuredTime,
+        );
+
+        const valueOf = (id: number | undefined) =>
+            simultaneous.find((value) => value.id === id)?.value ?? undefined;
+
+        return {
+            source: "roads",
+            time: new Date(gust.measuredTime),
+            gust: gust.value ?? undefined,
+            speed: valueOf(sensors.wind?.id),
+            direction: valueOf(sensors.windDirection?.id),
+            temperature: valueOf(sensors.temperature?.id),
+            dewPoint: valueOf(sensors.dewPoint?.id),
+        };
+    });
+
+    return observations.reverse();
 }
 
 export async function fetchRoadObservations(
@@ -114,118 +199,26 @@ export async function fetchRoadObservations(
     signal?: AbortSignal,
     forceFetch: boolean = false,
 ) {
-    // load in background as not so important
-    const historyPromise: Promise<RoadStationHistory | undefined> = fetchJSON(
-        // `https://tie.digitraffic.fi/api/beta/weather-history-data/${roadsid}?` +
-        `https://tie.digitraffic.fi/api/weather/v1/stations/${roadsid}/data/history?` +
-            new URLSearchParams({
-                from: obsStartTime.toISOString(),
-                to: new Date().toISOString(),
-            }),
-        {
-            headers: {
-                "Digitraffic-User": "hyppykeli.fi",
-            },
-            cacheOnly,
-            signal,
-            forceFetch,
-            validate: (data) => Array.isArray(data?.values),
-            cache: roadHistoryCache(roadsid, obsStartTime),
-        },
-    );
+    const options = { cacheOnly, signal, forceFetch };
 
-    const data: RoadStationObservations | undefined = await fetchJSON(
-        `https://tie.digitraffic.fi/api/weather/v1/stations/${roadsid}/data`,
-        {
-            headers: {
-                "Digitraffic-User": "hyppykeli.fi",
-            },
-            cacheOnly,
-            signal,
-            forceFetch,
-            validate: (data) =>
-                Array.isArray(data?.sensorValues) &&
-                typeof data?.dataUpdatedTime === "string",
-            cache: ROAD_OBSERVATION_CACHE,
-        },
-    );
+    // load in background as not so important
+    const historyPromise = fetchRoadHistory(roadsid, obsStartTime, options);
+    const data = await fetchLatestObservations(roadsid, options);
 
     if (!data) {
         return { observations: [], hasHistory: false };
     }
 
-    const gust = data.sensorValues.find((v) => v.name === "MAKSIMITUULI");
-    const wind = data.sensorValues.find((v) => v.name === "KESKITUULI");
-    const windDirection = data.sensorValues.find(
-        (v) => v.name === "TUULENSUUNTA",
-    );
-    const temperature = data.sensorValues.find((v) => v.name === "ILMA");
-    const dewPoint = data.sensorValues.find((v) => v.name === "KASTEPISTE");
-
-    const obs: WeatherData = {
-        source: "roads",
-        speed: wind?.value,
-        gust: gust?.value,
-        direction: windDirection?.value,
-        temperature: temperature?.value,
-        dewPoint: dewPoint?.value,
-        time: new Date(data.dataUpdatedTime),
-    };
-
-    onCurrent([obs]);
+    const sensors = findSensors(data);
+    const current = currentObservation(data, sensors);
+    onCurrent([current]);
 
     const history = await historyPromise;
-    if (!history) {
-        return { observations: [obs], hasHistory: false };
+    if (!history || !sensors.gust) {
+        return { observations: [current], hasHistory: false };
     }
 
-    if (!gust) {
-        return { observations: [obs], hasHistory: false };
-    }
+    const earlier = historyObservations(history, sensors, sensors.gust.id);
 
-    const gusts = history.values.filter((v) => v.id === gust.id);
-
-    const combined: WeatherData[] = gusts.flatMap((roadObservation) => {
-        // just pick gusts to get an single array of observations
-        if (roadObservation.id !== gust.id) {
-            return [];
-        }
-
-        const otherObservations = history.values.filter(
-            (h) => h.measuredTime === roadObservation.measuredTime,
-        );
-
-        // find matching history for other values than the gust
-        const windHistory = otherObservations.find(
-            (ob) => ob.id === wind?.id,
-        )?.value;
-
-        const directionHistory = otherObservations.find(
-            (ob) => ob.id === windDirection?.id,
-        )?.value;
-
-        const temperatureHistory = otherObservations.find(
-            (ob) => ob.id === temperature?.id,
-        )?.value;
-
-        const dewPointHistory = otherObservations.find(
-            (ob) => ob.id === dewPoint?.id,
-        )?.value;
-
-        return {
-            source: "roads",
-            time: new Date(roadObservation.measuredTime),
-            gust: roadObservation.value,
-            speed: windHistory,
-            direction: directionHistory,
-            temperature: temperatureHistory,
-            dewPoint: dewPointHistory,
-        };
-    });
-
-    combined.reverse();
-
-    const full = [obs, ...combined];
-
-    return { observations: full, hasHistory: true };
+    return { observations: [current, ...earlier], hasHistory: true };
 }

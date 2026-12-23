@@ -24,25 +24,39 @@ export function getCanopyWindAtHeight(
     const profile = winds.map((wind) =>
         wind.speed === 0 ? { ...wind, direction: 0 } : wind,
     );
+
     const nearest = getWindAtHeight(profile, height);
-    if (!nearest) return null;
-    for (let index = 1; index < profile.length; index++) {
-        const above = profile[index - 1];
-        const below = profile[index];
-        if (!above || !below || height > above.height || height < below.height)
-            continue;
-        if (height === above.height || height === below.height) return nearest;
-        const a = getWindAtHeight([above], height);
-        const b = getWindAtHeight([below], height);
-        if (!a || !b) return null;
-        const fraction =
-            (height - below.height) / (above.height - below.height);
-        return {
-            east: b.east + fraction * (a.east - b.east),
-            north: b.north + fraction * (a.north - b.north),
-        };
+    if (!nearest) {
+        return null;
     }
-    return nearest;
+
+    // Reported levels and heights outside the profile need no interpolation.
+    const belowIndex = profile.findIndex((wind) => wind.height <= height);
+    const above = profile[belowIndex - 1];
+    const below = profile[belowIndex];
+    if (!above || !below || height === below.height) {
+        return nearest;
+    }
+
+    return interpolateWind(above, below, height);
+}
+
+function interpolateWind(
+    above: WindAtHeight,
+    below: WindAtHeight,
+    height: number,
+): WindVector | null {
+    const a = getWindAtHeight([above], height);
+    const b = getWindAtHeight([below], height);
+    if (!a || !b) {
+        return null;
+    }
+
+    const fraction = (height - below.height) / (above.height - below.height);
+    return {
+        east: b.east + fraction * (a.east - b.east),
+        north: b.north + fraction * (a.north - b.north),
+    };
 }
 
 /**
@@ -58,17 +72,27 @@ export function getCanopyDrift(
     descentRateMps: number = DEFAULT_CANOPY_DESCENT_RATE_MPS,
     targetHeight: number = 0,
 ): FreefallDriftPoint[] | null {
+    const validOpeningHeight =
+        Number.isFinite(openingHeight) && openingHeight > 0;
+
+    const validTargetHeight =
+        Number.isFinite(targetHeight) &&
+        targetHeight >= 0 &&
+        targetHeight < openingHeight;
+
+    const validDescentRate =
+        Number.isFinite(descentRateMps) && descentRateMps > 0;
+
+    const reachesGround = winds.at(-1)?.height === 0;
     if (
-        !Number.isFinite(openingHeight) ||
-        openingHeight <= 0 ||
-        !Number.isFinite(targetHeight) ||
-        targetHeight < 0 ||
-        targetHeight >= openingHeight ||
-        !Number.isFinite(descentRateMps) ||
-        descentRateMps <= 0 ||
-        winds.at(-1)?.height !== 0
-    )
+        !validOpeningHeight ||
+        !validTargetHeight ||
+        !validDescentRate ||
+        !reachesGround
+    ) {
         return null;
+    }
+
     const path = [{ height: openingHeight, east: 0, north: 0 }];
     let east = 0;
     let north = 0;
@@ -77,16 +101,24 @@ export function getCanopyDrift(
         // linear section. Small steps also show the changing direction.
         const boundary =
             winds.find((wind) => wind.height < height)?.height ?? 0;
+
         const nextHeight = Math.max(height - 25, boundary, targetHeight);
         const wind = getCanopyWindAtHeight(winds, (height + nextHeight) / 2);
-        if (!wind) return null;
+        if (!wind) {
+            return null;
+        }
+
         const seconds = (height - nextHeight) / descentRateMps;
         east += wind.east * seconds;
         north += wind.north * seconds;
-        if (!Number.isFinite(east) || !Number.isFinite(north)) return null;
+        if (!Number.isFinite(east) || !Number.isFinite(north)) {
+            return null;
+        }
+
         path.push({ height: nextHeight, east, north });
         height = nextHeight;
     }
+
     return path;
 }
 
@@ -105,17 +137,43 @@ export function getCanopyReach(
     descentRateMps: number,
 ): CanopyReachArea | null {
     const radius = (openingHeight - CANOPY_PATTERN_HEIGHT) * glideRatio;
-    if (
-        !Number.isFinite(glideRatio) ||
-        glideRatio <= 0 ||
-        !Number.isFinite(radius)
-    )
+    return getReachArea(winds, {
+        fromHeight: openingHeight,
+        toHeight: CANOPY_PATTERN_HEIGHT,
+        radius,
+        glideRatio,
+        descentRateMps,
+    });
+}
+
+/** A disc of the given still-air radius, shifted against the wind drift. */
+export function getReachArea(
+    winds: WindAtHeight[],
+    {
+        fromHeight,
+        toHeight,
+        radius,
+        glideRatio,
+        descentRateMps,
+    }: {
+        fromHeight: number;
+        toHeight: number;
+        radius: number;
+        glideRatio: number;
+        descentRateMps: number;
+    },
+): CanopyReachArea | null {
+    const validGlideRatio = Number.isFinite(glideRatio) && glideRatio > 0;
+    if (!validGlideRatio || !Number.isFinite(radius)) {
         return null;
+    }
+
     const drift = getCanopyDrift(
         winds,
-        openingHeight,
+        fromHeight,
         descentRateMps,
-        CANOPY_PATTERN_HEIGHT,
+        toHeight,
     )?.at(-1);
+
     return drift ? { east: -drift.east, north: -drift.north, radius } : null;
 }

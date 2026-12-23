@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
     fmiForecastCache,
     fmiObservationCache,
@@ -5,10 +6,7 @@ import {
 import { fetchCached } from "#app/shared/fetchCached.ts";
 import { t } from "#app/i18n/index.ts";
 import type { WeatherData } from "#app/weather/types.ts";
-import type {
-    ResponseCachePolicy,
-    CachedFetchResult,
-} from "#app/shared/fetchCached.ts";
+import type { ResponseCacheTiming } from "#app/shared/fetchCached.ts";
 
 /**
  * FMI stored query names
@@ -34,6 +32,18 @@ interface FmiObservationOptions extends FmiRequestOptions {
     startTime: Date;
 }
 
+function isTimeSeriesResponse(text: string) {
+    const doc = new DOMParser().parseFromString(text, "application/xml");
+
+    return (
+        !doc.querySelector("parsererror") &&
+        doc.getElementsByTagNameNS("*", "ExceptionReport").length === 0 &&
+        doc.getElementsByTagNameNS("*", "MeasurementTimeseries").length > 0
+    );
+}
+
+const timeSeriesResponseSchema = z.string().refine(isTimeSeriesResponse);
+
 /**
  * Makes a request to the FMI API with the given options.
  * @param storedQuery The stored query ID for the request.
@@ -44,7 +54,7 @@ interface FmiObservationOptions extends FmiRequestOptions {
 export async function fmiRequest(
     storedQuery: StoredQuery,
     params: object,
-    options: FmiRequestOptions & { cache: ResponseCachePolicy<string> },
+    options: FmiRequestOptions & { cache: ResponseCacheTiming<string> },
 ): Promise<Document | undefined | "error"> {
     const url = new URL(`https://opendata.fmi.fi/wfs?request=getFeature`);
     url.searchParams.set("storedquery_id", storedQuery);
@@ -53,36 +63,22 @@ export async function fmiRequest(
     }
 
     try {
-        const result: CachedFetchResult<string> | undefined = await fetchCached(
-            url.toString(),
-            {
-                format: "text",
-                onLoading: options.onLoading,
-                signal: options.signal,
-                cacheOnly: options.cacheOnly,
-                forceFetch: options.forceFetch,
-                validate: (text) => {
-                    const doc = new DOMParser().parseFromString(
-                        text,
-                        "application/xml",
-                    );
-                    return (
-                        !doc.querySelector("parsererror") &&
-                        doc.getElementsByTagNameNS("*", "ExceptionReport")
-                            .length === 0 &&
-                        doc.getElementsByTagNameNS("*", "MeasurementTimeseries")
-                            .length > 0
-                    );
-                },
-                cache: options.cache,
-            },
-        );
+        const result = await fetchCached(url.toString(), {
+            format: "text",
+            onLoading: options.onLoading,
+            signal: options.signal,
+            cacheOnly: options.cacheOnly,
+            forceFetch: options.forceFetch,
+            cache: { ...options.cache, schema: timeSeriesResponseSchema },
+        });
+
         const text = result?.data;
         options.onCacheStatus?.(result?.stale ?? true);
-        if (text === undefined) return;
-        const data = new DOMParser().parseFromString(text, "application/xml");
+        if (text === undefined) {
+            return;
+        }
 
-        return data;
+        return new DOMParser().parseFromString(text, "application/xml");
     } catch (error) {
         console.warn("FMI request failed", error);
         return "error";
@@ -135,30 +131,31 @@ function parseTimeSeries(doc: Document, id: string, fallback: number) {
     return pointsToTimeSeries(node, fallback);
 }
 
-export async function fetchFmiForecasts(
+function forecastPeriod(range: number) {
+    const start = new Date();
+    start.setMinutes(0, 0, 0);
+
+    const end = new Date();
+    end.setHours(end.getHours() + range, 0, 0, 0);
+
+    return { start, end };
+}
+
+function fetchForecastDocument(
     coordinates: string,
     options: FmiForecastOptions,
 ) {
-    const forecastRange = Math.max(12, options.range);
+    const range = Math.max(12, options.range);
+    const { start, end } = forecastPeriod(range);
 
-    const forecastStartTime = new Date();
-    forecastStartTime.setMinutes(0, 0, 0);
-    const forecastEndTime = new Date();
-    forecastEndTime.setHours(
-        forecastEndTime.getHours() + forecastRange,
-        0,
-        0,
-        0,
-    );
-
-    const forecastXml = await fmiRequest(
+    return fmiRequest(
         // "fmi::forecast::hirlam::surface::point::timevaluepair",
         // "ecmwf::forecast::surface::point::simple",
         // "ecmwf::forecast::surface::point::timevaluepair",
         "fmi::forecast::edited::weather::scandinavia::point::timevaluepair",
         {
-            starttime: forecastStartTime.toISOString(),
-            endtime: forecastEndTime.toISOString(),
+            starttime: start.toISOString(),
+            endtime: end.toISOString(),
 
             timestep: 10,
             // parameters: FORECAST_PAREMETERS.join(","),
@@ -183,117 +180,73 @@ export async function fetchFmiForecasts(
         },
         {
             ...options,
-            cache: fmiForecastCache(
-                coordinates,
-                forecastRange,
-                forecastStartTime,
-            ),
+            cache: fmiForecastCache(coordinates, range, start),
         },
     );
+}
 
-    if (forecastXml === "error") {
-        return false;
-    }
+function parseForecasts(doc: Document): WeatherData[] {
+    const series = (parameter: string, fallback: number) =>
+        parseTimeSeries(doc, `mts-1-1-${parameter}`, fallback);
 
-    if (!forecastXml) {
+    const gusts = series("HourlyMaximumGust", -1);
+    const speeds = series("WindSpeedMS", -1);
+    const rainProbabilities = series("PoP", 0);
+    const temperatures = series("Temperature", -100);
+    const dewPoints = series("DewPoint", -100);
+    const directions = series("WindDirection", -1);
+    // const lowCloudCovers = series("MiddleAndLowCloudCover", -1);
+    const lowCloudCovers = series("LowCloudCover", -1);
+    const middleCloudCovers = series("MiddleAndLowCloudCover", -1);
+    const middleOnlyCloudCovers = series("MediumCloudCover", -1);
+    const highCloudCovers = series("HighCloudCover", -1);
+    const totalCloudCovers = series("TotalCloudCover", -1);
+
+    return gusts.map((gust, i) => ({
+        source: "forecast",
+        gust: gust.value,
+        direction: directions[i]?.value ?? -1,
+        speed: speeds[i]?.value ?? -1,
+        time: gust.time,
+        lowCloudCover: lowCloudCovers[i]?.value,
+        middleCloudCover: middleCloudCovers[i]?.value,
+        middleOnlyCloudCover: middleOnlyCloudCovers[i]?.value,
+        highCloudCover: highCloudCovers[i]?.value,
+        totalCloudCover: totalCloudCovers[i]?.value,
+        rain: rainProbabilities[i]?.value,
+        temperature: temperatures[i]?.value,
+        dewPoint: dewPoints[i]?.value,
+    }));
+}
+
+function parseForecastLocation(doc: Document) {
+    const collection = doc.querySelector("LocationCollection");
+    const name = collection?.querySelector("name")?.innerHTML;
+    const region = collection?.querySelector("region")?.innerHTML;
+
+    return {
+        forecastName: name?.trim() || undefined,
+        locationName: [name, region].filter(Boolean).join(", ") || null,
+    };
+}
+
+export async function fetchFmiForecasts(
+    coordinates: string,
+    options: FmiForecastOptions,
+) {
+    const doc = await fetchForecastDocument(coordinates, options);
+    if (!doc || doc === "error") {
         return false;
     }
 
     // const allFeatures = Array.from(
-    //     forecastXml.querySelectorAll("SF_SpatialSamplingFeature"),
+    //     doc.querySelectorAll("SF_SpatialSamplingFeature"),
     // ).map((el) => el.getAttribute("gml:id"));
     // console.log(allFeatures);
 
-    const gustForecasts = parseTimeSeries(
-        forecastXml,
-        "mts-1-1-HourlyMaximumGust",
-        -1,
-    );
-
-    const speedForecasts = parseTimeSeries(
-        forecastXml,
-        "mts-1-1-WindSpeedMS",
-        -1,
-    );
-
-    const popForecasts = parseTimeSeries(forecastXml, "mts-1-1-PoP", 0);
-
-    const temperatureForecasts = parseTimeSeries(
-        forecastXml,
-        "mts-1-1-Temperature",
-        -100,
-    );
-
-    const dewPointForecasts = parseTimeSeries(
-        forecastXml,
-        "mts-1-1-DewPoint",
-        -100,
-    );
-
-    const directionForecasts = parseTimeSeries(
-        forecastXml,
-        "mts-1-1-WindDirection",
-        -1,
-    );
-
-    const cloudCoverForecasts = parseTimeSeries(
-        forecastXml,
-        // "mts-1-1-MiddleAndLowCloudCover",
-        "mts-1-1-LowCloudCover",
-        -1,
-    );
-
-    const middleCloudCoverForecasts = parseTimeSeries(
-        forecastXml,
-        "mts-1-1-MiddleAndLowCloudCover",
-        -1,
-    );
-
-    const middleOnlyCloudCoverForecasts = parseTimeSeries(
-        forecastXml,
-        "mts-1-1-MediumCloudCover",
-        -1,
-    );
-
-    const highCloudCoverForecasts = parseTimeSeries(
-        forecastXml,
-        "mts-1-1-HighCloudCover",
-        -1,
-    );
-
-    const totalCloudCoverForecasts = parseTimeSeries(
-        forecastXml,
-        "mts-1-1-TotalCloudCover",
-        -1,
-    );
-
-    const locationCollection = forecastXml.querySelector("LocationCollection");
-    const locationName = locationCollection?.querySelector("name")?.innerHTML;
-    const regionName = locationCollection?.querySelector("region")?.innerHTML;
-
-    const combinedForecasts: WeatherData[] = gustForecasts.map((gust, i) => {
-        return {
-            source: "forecast",
-            gust: gust.value,
-            direction: directionForecasts[i]?.value ?? -1,
-            speed: speedForecasts[i]?.value ?? -1,
-            time: gust.time,
-            lowCloudCover: cloudCoverForecasts[i]?.value,
-            middleCloudCover: middleCloudCoverForecasts[i]?.value,
-            middleOnlyCloudCover: middleOnlyCloudCoverForecasts[i]?.value,
-            highCloudCover: highCloudCoverForecasts[i]?.value,
-            totalCloudCover: totalCloudCoverForecasts[i]?.value,
-            rain: popForecasts[i]?.value,
-            temperature: temperatureForecasts[i]?.value,
-            dewPoint: dewPointForecasts[i]?.value,
-        };
-    });
-
     return {
-        forecasts: combinedForecasts,
-        forecastName: locationName?.trim() || undefined,
-        locationName:
-            [locationName, regionName].filter(Boolean).join(", ") || null,
+        forecasts: parseForecasts(doc),
+        ...parseForecastLocation(doc),
     };
 }
 
@@ -351,11 +304,13 @@ export async function fetchFmiObservations(
         null;
 
     const gusts = parseTimeSeries(doc, "obs-obs-1-1-windgust", -1).reverse();
+
     const windSpeed = parseTimeSeries(
         doc,
         "obs-obs-1-1-windspeedms",
         -1,
     ).reverse();
+
     const directions = parseTimeSeries(
         doc,
         "obs-obs-1-1-winddirection",

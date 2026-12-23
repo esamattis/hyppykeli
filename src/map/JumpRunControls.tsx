@@ -13,6 +13,93 @@ interface JumpRunPositionControlsProps extends JumpRunControlsProps {
     children?: ComponentChildren;
 }
 
+type DirectionMenuProps = Pick<
+    JumpRunControlsProps,
+    | "settings"
+    | "onChange"
+    | "directionActive"
+    | "canAim"
+    | "selectedWindDirection"
+    | "onToggleDirection"
+    | "onResetDirection"
+>;
+
+function DirectionMenu({
+    settings,
+    onChange,
+    directionActive,
+    canAim,
+    selectedWindDirection,
+    onToggleDirection,
+    onResetDirection,
+}: DirectionMenuProps) {
+    const canTurnIntoWind = canAim && selectedWindDirection !== null;
+
+    const setDirection = (direction: number) => {
+        onChange({ ...settings, direction });
+    };
+
+    const turnIntoWind = () => {
+        if (selectedWindDirection === null) {
+            return;
+        }
+
+        setDirection(selectedWindDirection);
+    };
+
+    const rotate = (degrees: number) => {
+        setDirection((settings.direction + degrees) % 360);
+    };
+
+    return (
+        <DropdownMenu
+            id="jump-run-direction-menu"
+            label={t("settings.jumpRunDirection")}
+            icon="heading"
+            size={24}
+            pressed={directionActive}
+            items={[
+                {
+                    label: t("settings.setJumpRunDirection"),
+                    icon: "heading",
+                    size: 20,
+                    pressed: directionActive,
+                    disabled: !canAim,
+                    onSelect: onToggleDirection,
+                },
+                {
+                    label: t("settings.turnJumpRunIntoWind"),
+                    icon: "wind",
+                    disabled: !canTurnIntoWind,
+                    onSelect: turnIntoWind,
+                },
+                {
+                    label: t("settings.rotateJumpRunCounterclockwise"),
+                    icon: "rotateCounterclockwise",
+                    size: 20,
+                    disabled: !canAim,
+                    closeOnSelect: false,
+                    onSelect: () => rotate(270),
+                },
+                {
+                    label: t("settings.rotateJumpRunClockwise"),
+                    icon: "rotateClockwise",
+                    size: 20,
+                    disabled: !canAim,
+                    closeOnSelect: false,
+                    onSelect: () => rotate(90),
+                },
+                {
+                    label: t("settings.resetJumpRunDirection"),
+                    icon: "undo",
+                    disabled: !canAim,
+                    onSelect: onResetDirection,
+                },
+            ]}
+        />
+    );
+}
+
 export function JumpRunControls({
     settings,
     canPosition,
@@ -37,64 +124,14 @@ export function JumpRunControls({
                 onClick={onPosition}
             />
             {children}
-            <DropdownMenu
-                id="jump-run-direction-menu"
-                label={t("settings.jumpRunDirection")}
-                icon="heading"
-                size={24}
-                pressed={directionActive}
-                items={[
-                    {
-                        label: t("settings.setJumpRunDirection"),
-                        icon: "heading",
-                        size: 20,
-                        pressed: directionActive,
-                        disabled: !canAim,
-                        onSelect: onToggleDirection,
-                    },
-                    {
-                        label: t("settings.turnJumpRunIntoWind"),
-                        icon: "wind",
-                        disabled: !canAim || selectedWindDirection === null,
-                        onSelect: () => {
-                            if (selectedWindDirection === null) return;
-                            onChange({
-                                ...settings,
-                                direction: selectedWindDirection,
-                            });
-                        },
-                    },
-                    {
-                        label: t("settings.rotateJumpRunCounterclockwise"),
-                        icon: "rotateCounterclockwise",
-                        size: 20,
-                        disabled: !canAim,
-                        closeOnSelect: false,
-                        onSelect: () =>
-                            onChange({
-                                ...settings,
-                                direction: (settings.direction + 270) % 360,
-                            }),
-                    },
-                    {
-                        label: t("settings.rotateJumpRunClockwise"),
-                        icon: "rotateClockwise",
-                        size: 20,
-                        disabled: !canAim,
-                        closeOnSelect: false,
-                        onSelect: () =>
-                            onChange({
-                                ...settings,
-                                direction: (settings.direction + 90) % 360,
-                            }),
-                    },
-                    {
-                        label: t("settings.resetJumpRunDirection"),
-                        icon: "undo",
-                        disabled: !canAim,
-                        onSelect: onResetDirection,
-                    },
-                ]}
+            <DirectionMenu
+                settings={settings}
+                onChange={onChange}
+                directionActive={directionActive}
+                canAim={canAim}
+                selectedWindDirection={selectedWindDirection}
+                onToggleDirection={onToggleDirection}
+                onResetDirection={onResetDirection}
             />
             <div
                 class="jumper-actions"

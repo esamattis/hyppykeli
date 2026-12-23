@@ -16,7 +16,9 @@ export function DataSource({
     const unique = sources.filter(
         (source, index) => source && sources.indexOf(source) === index,
     );
-    if (!unique.length && !children) return null;
+    if (!unique.length && !children) {
+        return null;
+    }
 
     return (
         <small class="DataSource source-note text-rem-0-7 font-normal italic">

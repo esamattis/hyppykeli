@@ -1,25 +1,12 @@
+import { z } from "zod";
 import { openMeteoCache } from "#app/weather/providers/cachePolicies.ts";
 import { fetchCached } from "#app/shared/fetchCached.ts";
-import { WIND_LEVELS } from "#app/weather/windLevels.ts";
 import { isNullish } from "#app/shared/values.ts";
 import type {
     OpenMeteoCloudPressureLevel,
     WeatherData,
     OpenMeteoCloudProfile,
-    OpenMeteoWeatherData,
-    OpenMeteoPressureLevel,
 } from "#app/weather/types.ts";
-import type { CachedFetchOptions } from "#app/shared/fetchCached.ts";
-
-export const PRESSURE_LEVELS_RAW: Array<{
-    pressure: string;
-    key: `windspeed_${OpenMeteoPressureLevel}hPa`;
-    directionKey: `winddirection_${OpenMeteoPressureLevel}hPa`;
-}> = WIND_LEVELS.map(({ level }) => ({
-    pressure: `${level} hPa`,
-    key: `windspeed_${level}hPa`,
-    directionKey: `winddirection_${level}hPa`,
-}));
 
 const CLOUD_PRESSURE_LEVELS: OpenMeteoCloudPressureLevel[] = [
     "1000",
@@ -28,89 +15,99 @@ const CLOUD_PRESSURE_LEVELS: OpenMeteoCloudPressureLevel[] = [
     "700",
     "600",
 ];
-const CLOUD_FIELDS = CLOUD_PRESSURE_LEVELS.map(
-    (level) => `cloud_cover_${level}hPa`,
-);
-const HEIGHT_FIELDS = WIND_LEVELS.map(
-    ({ level }) => `geopotential_height_${level}hPa`,
-);
-
-const SURFACE_FIELDS = [
-    "wind_speed_10m",
-    "wind_gusts_10m",
-    "wind_direction_10m",
-    "temperature_2m",
-    "dew_point_2m",
-    "precipitation_probability",
-    "cloud_cover_low",
-    "cloud_cover_mid",
-];
-
-// The API, cached forecasts, map calculations and tables all use m/s.
-const WIND_SPEED_FIELDS = [
-    ...PRESSURE_LEVELS_RAW.map(({ key }) => key),
-    "wind_speed_10m",
-    "wind_gusts_10m",
-];
 
 /** Open-Meteo returns offset-free timestamps in the response's timezone. */
 export function forecastTime(time: string, offset: number) {
     return new Date(new Date(`${time}Z`).getTime() - offset * 1000);
 }
 
+// The API, cached forecasts, map calculations and tables all use m/s.
+// Reject old or unexpected units instead of silently changing wind strength.
+const windSpeedUnit = z.literal("m/s");
+
+const hourlyUnitsSchema = z.looseObject({
+    windspeed_400hPa: windSpeedUnit,
+    windspeed_500hPa: windSpeedUnit,
+    windspeed_600hPa: windSpeedUnit,
+    windspeed_700hPa: windSpeedUnit,
+    windspeed_850hPa: windSpeedUnit,
+    windspeed_925hPa: windSpeedUnit,
+    windspeed_1000hPa: windSpeedUnit,
+    wind_speed_10m: windSpeedUnit,
+    wind_gusts_10m: windSpeedUnit,
+});
+
+const hourlySeries = z.array(z.number().nullable());
+
+const hourlyFieldsSchema = z.looseObject({
+    windspeed_400hPa: hourlySeries,
+    winddirection_400hPa: hourlySeries,
+    windspeed_500hPa: hourlySeries,
+    winddirection_500hPa: hourlySeries,
+    windspeed_600hPa: hourlySeries,
+    winddirection_600hPa: hourlySeries,
+    windspeed_700hPa: hourlySeries,
+    winddirection_700hPa: hourlySeries,
+    windspeed_850hPa: hourlySeries,
+    winddirection_850hPa: hourlySeries,
+    windspeed_925hPa: hourlySeries,
+    winddirection_925hPa: hourlySeries,
+    windspeed_1000hPa: hourlySeries,
+    winddirection_1000hPa: hourlySeries,
+    wind_speed_10m: hourlySeries,
+    wind_gusts_10m: hourlySeries,
+    wind_direction_10m: hourlySeries,
+    temperature_2m: hourlySeries,
+    dew_point_2m: hourlySeries,
+    precipitation_probability: hourlySeries,
+    cloud_cover_low: hourlySeries,
+    cloud_cover_mid: hourlySeries,
+    cloud_cover_1000hPa: hourlySeries,
+    cloud_cover_925hPa: hourlySeries,
+    cloud_cover_850hPa: hourlySeries,
+    cloud_cover_700hPa: hourlySeries,
+    cloud_cover_600hPa: hourlySeries,
+    geopotential_height_400hPa: hourlySeries,
+    geopotential_height_500hPa: hourlySeries,
+    geopotential_height_600hPa: hourlySeries,
+    geopotential_height_700hPa: hourlySeries,
+    geopotential_height_850hPa: hourlySeries,
+    geopotential_height_925hPa: hourlySeries,
+    geopotential_height_1000hPa: hourlySeries,
+    time: z.array(
+        z.string().refine((time) => Number.isFinite(Date.parse(time))),
+    ),
+});
+
+/** The hourly series to request and validate. */
+const HOURLY_FIELDS = hourlyFieldsSchema
+    .keyof()
+    .options.filter((field) => field !== "time");
+
+const hourlySchema = hourlyFieldsSchema.refine((hourly) =>
+    HOURLY_FIELDS.every((field) => hourly[field].length === hourly.time.length),
+);
+
 /** Validate the forecast fields used by the map and upper-wind tables. */
-function isWindForecast(data: unknown): data is OpenMeteoWeatherData {
-    if (
-        !data ||
-        typeof data !== "object" ||
-        ("error" in data && data.error) ||
-        !("utc_offset_seconds" in data) ||
-        typeof data.utc_offset_seconds !== "number" ||
-        !Number.isFinite(data.utc_offset_seconds) ||
-        !("hourly_units" in data) ||
-        !data.hourly_units ||
-        typeof data.hourly_units !== "object" ||
-        !("hourly" in data) ||
-        !data.hourly ||
-        typeof data.hourly !== "object"
-    ) {
-        return false;
-    }
-    const units = data.hourly_units as Record<string, unknown>;
-    // Reject old or unexpected units instead of silently changing wind strength.
-    if (!WIND_SPEED_FIELDS.every((field) => units[field] === "m/s"))
-        return false;
-    const hourly = data.hourly as Record<string, unknown>;
-    const times = hourly.time;
-    if (
-        !Array.isArray(times) ||
-        !times.every(
-            (time) =>
-                typeof time === "string" && Number.isFinite(Date.parse(time)),
-        )
-    ) {
-        return false;
-    }
-    return [
-        ...PRESSURE_LEVELS_RAW.flatMap(({ key, directionKey }) => [
-            key,
-            directionKey,
-        ]),
-        ...SURFACE_FIELDS,
-        ...CLOUD_FIELDS,
-        ...HEIGHT_FIELDS,
-    ].every((field) => {
-        const values = hourly[field];
-        return (
-            Array.isArray(values) &&
-            values.length === times.length &&
-            values.every(
-                (value) =>
-                    value === null ||
-                    (typeof value === "number" && Number.isFinite(value)),
-            )
-        );
-    });
+const windForecastSchema = z.looseObject({
+    error: z
+        .unknown()
+        .refine((error) => !error)
+        .optional(),
+    utc_offset_seconds: z.number(),
+    /** Model terrain height in metres above sea level; not validated. */
+    elevation: z.unknown().optional(),
+    hourly_units: hourlyUnitsSchema,
+    hourly: hourlySchema,
+});
+
+export type OpenMeteoWeatherData = z.infer<typeof windForecastSchema>;
+
+export type OpenMeteoHourlyData = OpenMeteoWeatherData["hourly"];
+
+/** Forecast model terrain above sea level in metres, or zero when not given. */
+export function getModelTerrainElevation(data: OpenMeteoWeatherData | null) {
+    return Number(data?.elevation ?? 0);
 }
 
 async function fetchDataWithCoordinates(
@@ -123,19 +120,11 @@ async function fetchDataWithCoordinates(
     const [latitudeText = "", longitudeText = ""] = coordinates.split(",");
     const latitude = Number(latitudeText);
     const longitude = Number(longitudeText);
-    const hourly = [
-        ...PRESSURE_LEVELS_RAW.flatMap(({ key, directionKey }) => [
-            key,
-            directionKey,
-        ]),
-        ...SURFACE_FIELDS,
-        ...CLOUD_FIELDS,
-        ...HEIGHT_FIELDS,
-    ].join(",");
+
     const params = new URLSearchParams({
         latitude: latitude.toString(),
         longitude: longitude.toString(),
-        hourly,
+        hourly: HOURLY_FIELDS.join(","),
         past_hours: "1",
         forecast_hours: "48",
         timezone: "auto",
@@ -143,18 +132,20 @@ async function fetchDataWithCoordinates(
     });
 
     try {
-        const options: CachedFetchOptions<OpenMeteoWeatherData> = {
-            format: "json",
-            cacheOnly,
-            signal,
-            forceFetch,
-            validate: isWindForecast,
-            cache: openMeteoCache(latitude, longitude),
-        };
         const result = await fetchCached(
             `https://api.open-meteo.com/v1/forecast?${params}`,
-            options,
+            {
+                format: "json",
+                cacheOnly,
+                signal,
+                forceFetch,
+                cache: {
+                    ...openMeteoCache(latitude, longitude),
+                    schema: windForecastSchema,
+                },
+            },
         );
+
         onCacheStatus?.(result?.stale ?? true);
         return result?.data ?? null;
     } catch (error) {
@@ -190,7 +181,10 @@ export function getOpenMeteoCloudLayer(
     pressure: OpenMeteoCloudPressureLevel,
     elevation: number,
 ): OpenMeteoCloudProfile["layers"][number] | null {
-    if (!data || isNullish(index)) return null;
+    if (!data || isNullish(index)) {
+        return null;
+    }
+
     const cover = data.hourly[`cloud_cover_${pressure}hPa`]?.[index];
     const height = data.hourly[`geopotential_height_${pressure}hPa`]?.[index];
     if (
@@ -200,9 +194,11 @@ export function getOpenMeteoCloudLayer(
         !Number.isFinite(height) ||
         cover < 0 ||
         cover > 100 ||
-        height < Math.max(0, data.elevation ?? 0, elevation)
-    )
+        height < Math.max(0, getModelTerrainElevation(data), elevation)
+    ) {
         return null;
+    }
+
     return { pressure, cover, height: height - elevation };
 }
 
@@ -215,18 +211,26 @@ export function getOpenMeteoCloudProfile(
     elevation: number = 0,
     now: Date = new Date(),
 ): OpenMeteoCloudProfile | null {
-    if (!data) return null;
+    if (!data) {
+        return null;
+    }
+
     const index = data.hourly.time.findIndex((time) => {
         const age =
             now.getTime() -
             forecastTime(time, data.utc_offset_seconds).getTime();
+
         return age >= 0 && age < 60 * 60 * 1000;
     });
-    if (index < 0) return null;
+    if (index < 0) {
+        return null;
+    }
+
     const layers = CLOUD_PRESSURE_LEVELS.flatMap((pressure) => {
         const layer = getOpenMeteoCloudLayer(data, index, pressure, elevation);
         return layer ? [layer] : [];
     }).toSorted((a, b) => b.height - a.height);
+
     return layers.length
         ? {
               time: forecastTime(

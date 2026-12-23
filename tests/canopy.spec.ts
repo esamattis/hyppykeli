@@ -100,8 +100,9 @@ test("configured canopy descent rate scales the whole wind drift path", () => {
         expect(point.east).toBeCloseTo(original[index].east * 2, 8);
         expect(point.north).toBeCloseTo(original[index].north * 2, 8);
     });
-    for (const rate of [0, -1, NaN, Infinity])
+    for (const rate of [0, -1, NaN, Infinity]) {
         expect(getCanopyDrift(winds, 800, rate)).toBeNull();
+    }
 });
 
 test("canopy reach separates still-air glide range from wind drift", () => {
@@ -124,8 +125,9 @@ test("canopy reach separates still-air glide range from wind drift", () => {
     expect(slower.east).toBeCloseTo(-625, 8);
     expect(getCanopyReach(winds, 1200, 3, 5).radius).toBe(2700);
     expect(getCanopyReach(winds, 1200, 3, 5).east).toBeCloseTo(-900, 8);
-    for (const ratio of [0, -1, NaN, Infinity])
+    for (const ratio of [0, -1, NaN, Infinity]) {
         expect(getCanopyReach(winds, 800, ratio, 5)).toBeNull();
+    }
     expect(getCanopyReach(winds, 0, 3, 5)).toBeNull();
     expect(getCanopyReach(winds, 800, 3, 0)).toBeNull();
     expect(getCanopyReach(winds.slice(0, -1), 800, 3, 5)).toBeNull();
@@ -157,8 +159,10 @@ test("pattern entry reserves 300 m and ignores wind below its interpolation leve
     expect(path.at(-1).east).toBeCloseTo(500, 8);
     expect(path.every((point) => point.height >= 300)).toBe(true);
     expect(getCanopyReach(winds, 800, 3, 5).radius).toBe(1500);
-    for (const height of [300, 299, 0])
+    for (const height of [300, 299, 0]) {
         expect(getCanopyReach(winds, height, 3, 5)).toBeNull();
-    for (const target of [800, 900, -1, NaN, Infinity])
+    }
+    for (const target of [800, 900, -1, NaN, Infinity]) {
         expect(getCanopyDrift(winds, 800, 5, target)).toBeNull();
+    }
 });

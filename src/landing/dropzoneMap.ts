@@ -32,6 +32,7 @@ export function createDropzoneMap(
         [64.5, 26],
         5,
     );
+
     const disableRightClickZoomOut = enableRightClickZoomOut(leafletMap);
     const popupContent = document.createElement("div");
     const createPopup = popup({ closeButton: false });
@@ -45,7 +46,10 @@ export function createDropzoneMap(
     const pins: LatLngTuple[] = [];
     for (const dz of [...completeDropzones, ...partialDropzones]) {
         const coordinates = dropzoneCoordinates(dz);
-        if (!coordinates) continue;
+        if (!coordinates) {
+            continue;
+        }
+
         pins.push(coordinates);
         const link = document.createElement("a");
         link.href = dropzoneHref(dz);
@@ -53,6 +57,7 @@ export function createDropzoneMap(
         link.setAttribute("data-tooltip", dz.name);
         link.className = "dropzone-pin";
         link.innerHTML = PIN;
+
         marker(coordinates, {
             icon: divIcon({
                 html: link,
@@ -64,6 +69,7 @@ export function createDropzoneMap(
             bubblingMouseEvents: false,
         }).addTo(leafletMap);
     }
+
     leafletMap.fitBounds(pins, { padding: [24, 44], animate: false });
     leafletMap.on("click", ({ latlng }) => onPick([latlng.lat, latlng.lng]));
 
@@ -75,6 +81,7 @@ export function createDropzoneMap(
         popupContent,
         openPopup(position: LatLngTuple, autoPan: boolean) {
             createPopup.options.autoPan = autoPan;
+
             createPopup
                 .setLatLng(position)
                 .setContent(popupContent)

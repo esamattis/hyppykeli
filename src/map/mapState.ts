@@ -7,6 +7,7 @@ import {
     writeMapQuery,
 } from "#app/map/mapQuery.ts";
 import { useMemo } from "preact/hooks";
+import { z } from "zod";
 import type { JumpRunJumper, JumpRunSettings } from "#app/map/types.ts";
 import type { MapStateKey, MapStateValues } from "#app/map/mapQuery.ts";
 
@@ -35,62 +36,66 @@ export function useMapState<K extends MapStateKey>(
             if (
                 previous &&
                 texts.every((text, index) => text === previous?.[index])
-            )
+            ) {
                 return value;
+            }
+
             previous = texts;
             value = fallback;
-            if (texts.some((value) => value !== undefined)) {
+            if (texts.some((text) => text !== undefined)) {
                 const parsed = readMapQuery(params, key, fallback);
-                if (parsed !== undefined && valid(parsed)) value = parsed;
+                if (parsed !== undefined && valid(parsed)) {
+                    value = parsed;
+                }
             }
+
             return value;
         });
     }, [key]);
+
     return [
         state.value,
         (update) => {
-            const value =
-                typeof update === "function"
-                    ? (
-                          update as (
-                              current: MapStateValues[K],
-                          ) => MapStateValues[K]
-                      )(state.peek())
-                    : update;
-            navigateQs(writeMapQuery(key, value), { replace: true });
+            const next = isUpdater(update) ? update(state.peek()) : update;
+
+            navigateQs(writeMapQuery(key, next), { replace: true });
         },
     ];
 }
 
-export const isFiniteNumber = (value: number) =>
-    typeof value === "number" && Number.isFinite(value);
-export const isValidJumper = (value: JumpRunJumper) =>
-    !!value &&
-    isFiniteNumber(value.speedKmh) &&
-    value.speedKmh > 0 &&
-    isFiniteNumber(value.openingHeight) &&
-    value.openingHeight >= 0;
+function isUpdater<T>(
+    update: T | ((current: T) => T),
+): update is (current: T) => T {
+    return typeof update === "function";
+}
+
+// Zod numbers are finite: NaN and infinities are rejected.
+const jumperSchema = z.object({
+    speedKmh: z.number().positive(),
+    openingHeight: z.number().nonnegative(),
+}) satisfies z.ZodType<JumpRunJumper>;
+
 // Nearest-level winds support altitudes outside the forecast range.
 // Keep shared settings independent of the current forecast heights.
+const jumpRunSettingsSchema = z.object({
+    direction: z.number().min(0).max(360),
+    speedKmh: z.number().positive(),
+    separationSeconds: z.number().nonnegative(),
+    exitHeight: z.number().positive(),
+    wingsuitGlideRatio: z.number().positive(),
+    wingsuitDescentRateMps: z.number().positive(),
+    canopyGlideRatio: z.number().positive(),
+    canopyDescentRateMps: z.number().positive(),
+}) satisfies z.ZodType<JumpRunSettings>;
+
+export const isFiniteNumber = (value: number) =>
+    typeof value === "number" && Number.isFinite(value);
+
+export const isValidJumper = (value: JumpRunJumper) =>
+    jumperSchema.safeParse(value).success;
+
 export const isValidJumpRunSettings = (value: JumpRunSettings) =>
-    !!value &&
-    isFiniteNumber(value.direction) &&
-    value.direction >= 0 &&
-    value.direction <= 360 &&
-    isFiniteNumber(value.speedKmh) &&
-    value.speedKmh > 0 &&
-    isFiniteNumber(value.separationSeconds) &&
-    value.separationSeconds >= 0 &&
-    isFiniteNumber(value.exitHeight) &&
-    value.exitHeight > 0 &&
-    isFiniteNumber(value.wingsuitGlideRatio) &&
-    value.wingsuitGlideRatio > 0 &&
-    isFiniteNumber(value.wingsuitDescentRateMps) &&
-    value.wingsuitDescentRateMps > 0 &&
-    isFiniteNumber(value.canopyGlideRatio) &&
-    value.canopyGlideRatio > 0 &&
-    isFiniteNumber(value.canopyDescentRateMps) &&
-    value.canopyDescentRateMps > 0;
+    jumpRunSettingsSchema.safeParse(value).success;
 
 /** Read the selected jump-run exit height above the dropzone, in metres. */
 export function getJumpRunExitHeight() {

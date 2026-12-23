@@ -1,5 +1,6 @@
 import { QUERY_PARAMS } from "#app/state/query.ts";
-import { parseGroundObservations } from "#app/manual/overrides.ts";
+import { MANUAL_GROUND_OBSERVATIONS } from "#app/manual/overrides.ts";
+import type { ManualObservation } from "#app/manual/overrides.ts";
 import { isNullish } from "#app/shared/values.ts";
 import { parseCoordinates } from "#app/shared/coordinates.ts";
 import { t } from "#app/i18n/index.ts";
@@ -10,11 +11,8 @@ import {
 } from "#app/weather/calculations.ts";
 import { parseMetarMessages } from "#app/weather/metarMessages.ts";
 import { computed, signal } from "@preact/signals";
-import type {
-    WeatherData,
-    MetarData,
-    OpenMeteoWeatherData,
-} from "#app/weather/types.ts";
+import type { WeatherData, MetarData } from "#app/weather/types.ts";
+import type { OpenMeteoWeatherData } from "#app/weather/providers/openMeteo.ts";
 import type { GeographicPosition } from "#app/shared/coordinates.ts";
 import type { Signal, ReadonlySignal } from "@preact/signals";
 
@@ -34,17 +32,18 @@ export const LIVE_OBSERVATIONS = signal<WeatherData[]>([]);
 export const OPEN_METEO_CURRENT: Signal<WeatherData | undefined> =
     signal(undefined);
 
-export const OBSERVATIONS = computed(() => {
-    const live = LIVE_OBSERVATIONS.value;
-    const overrides = parseGroundObservations(
-        QUERY_PARAMS.value.MANUAL_ground_obs,
-    );
-    if (!overrides) return live;
+/** Replace the last hour of readings with the manually edited rows. */
+function applyGroundOverrides(
+    live: WeatherData[],
+    overrides: ManualObservation[],
+): WeatherData[] {
     const now = Date.now();
     const cutoff = now - 60 * 60 * 1000;
+
     const recent = live.filter(
         (observation) => observation.time.getTime() >= cutoff,
     );
+
     const edited = overrides.map(({ age, gust, speed, direction }, index) => ({
         ...recent[index],
         source: "mock" as const,
@@ -53,10 +52,25 @@ export const OBSERVATIONS = computed(() => {
         speed: speed ?? recent[index]?.speed,
         direction: direction ?? recent[index]?.direction,
     }));
-    return [
-        ...edited,
-        ...live.filter((observation) => observation.time.getTime() < cutoff),
-    ];
+
+    const older = live.filter(
+        (observation) => observation.time.getTime() < cutoff,
+    );
+
+    return [...edited, ...older];
+}
+
+export const OBSERVATIONS = computed(() => {
+    const live = LIVE_OBSERVATIONS.value;
+
+    const overrides = MANUAL_GROUND_OBSERVATIONS.value;
+    // Ages are relative to now: saving the same rows again must refresh the times.
+    void QUERY_PARAMS.value;
+    if (!overrides) {
+        return live;
+    }
+
+    return applyGroundOverrides(live, overrides);
 });
 
 export const HAS_WIND_OBSERVATIONS = computed(() => {
@@ -83,12 +97,15 @@ export const LATEST_OBSERVATION: ReadonlySignal<WeatherData | undefined> =
     computed(() => {
         const obs = OBSERVATIONS.value[0];
 
-        if (obs && (obs.source === "mock" || hasValidWindData(obs))) {
-            return OBSERVATIONS.value[0];
+        const usable = obs && (obs.source === "mock" || hasValidWindData(obs));
+        if (usable) {
+            return obs;
         }
 
         const metar = METAR_OBSERVATION.value;
-        if (hasValidAverageWindData(metar)) return metar;
+        if (hasValidAverageWindData(metar)) {
+            return metar;
+        }
 
         const model = OPEN_METEO_CURRENT.value;
         return hasValidWindData(model) ? model : undefined;
@@ -140,37 +157,51 @@ export const HOURLY_CLOUD_FORECASTS: Signal<WeatherData[]> = computed(() => {
 
 export const LIVE_METARS = signal<MetarData[] | undefined>(undefined);
 
-export const METARS = computed(() => {
-    const text = QUERY_PARAMS.value.MANUAL_metar?.trim();
-    if (!text) return LIVE_METARS.value;
+// Separate from the parsing, so that unrelated query changes do not parse and
+// report an invalid METAR again.
+const MANUAL_METAR_TEXT = computed(() =>
+    QUERY_PARAMS.value.MANUAL_metar?.trim(),
+);
+
+const MANUAL_METARS = computed(() => {
+    const text = MANUAL_METAR_TEXT.value;
+    if (!text) {
+        return undefined;
+    }
+
     try {
         return parseMetarMessages([text]);
-    } catch {
-        return LIVE_METARS.value;
+    } catch (error) {
+        console.warn("Ignoring invalid MANUAL_metar", { text, error });
+        return undefined;
     }
 });
+
+export const METARS = computed(() => MANUAL_METARS.value ?? LIVE_METARS.value);
+
+function optionalKnotsToMs(knots: number | null | undefined) {
+    return isNullish(knots) ? undefined : knotsToMs(knots);
+}
+
+function toMetarWeather(metar: MetarData): WeatherData {
+    const { direction } = metar.wind;
+
+    return {
+        source: "metar",
+        time: metar.time,
+        gust: optionalKnotsToMs(metar.wind.gust),
+        speed: optionalKnotsToMs(metar.wind.speed),
+        direction: typeof direction === "number" ? direction : undefined,
+        temperature: metar.temperature,
+        dewPoint: metar.dewpoint,
+    };
+}
 
 export const METAR_OBSERVATION: ReadonlySignal<WeatherData | undefined> =
     computed(() => {
         const metar = METARS.value?.[0];
         if (metar) {
-            const metarWeather: WeatherData = {
-                source: "metar",
-                time: metar.time,
-                gust: isNullish(metar.wind.gust)
-                    ? undefined
-                    : knotsToMs(metar.wind.gust),
-                speed: isNullish(metar.wind.speed)
-                    ? undefined
-                    : knotsToMs(metar.wind.speed),
-                direction:
-                    typeof metar.wind.direction === "number"
-                        ? metar.wind.direction
-                        : undefined,
-                temperature: metar.temperature,
-                dewPoint: metar.dewpoint,
-            };
-            return metarWeather;
+            return toMetarWeather(metar);
         }
     });
 
@@ -184,7 +215,10 @@ export const LANDING_COORDINATES: ReadonlySignal<GeographicPosition | null> =
     computed(() => {
         const { lat, lon } = QUERY_PARAMS.value;
         const explicit = parseCoordinates(lat, lon);
-        if (explicit) return explicit;
+        if (explicit) {
+            return explicit;
+        }
+
         const station = STATION_COORDINATES.value?.split(",");
         return station?.length === 2
             ? parseCoordinates(station[0], station[1])
@@ -207,13 +241,17 @@ function nonEmpty(value: string | null | undefined) {
 }
 
 function formatCoordinates(coordinates: string | null) {
-    if (!coordinates) return undefined;
+    if (!coordinates) {
+        return undefined;
+    }
+
     const [latitudeText, longitudeText] = coordinates.split(",");
     const latitude = Number(latitudeText);
     const longitude = Number(longitudeText);
     if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) {
         return undefined;
     }
+
     return `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
 }
 
@@ -241,10 +279,13 @@ let pendingErrors: string[] | undefined;
 // Publish the completed error report once, so cache checks do not clear and
 // restore the same errors (and interrupt map interactions) every polling tick.
 export function collectWeatherErrors() {
-    const errors = [] as string[];
+    const errors: string[] = [];
     pendingErrors = errors;
     return () => {
-        if (pendingErrors !== errors) return;
+        if (pendingErrors !== errors) {
+            return;
+        }
+
         pendingErrors = undefined;
         const previous = ERRORS.peek();
         if (
@@ -258,7 +299,9 @@ export function collectWeatherErrors() {
 
 export function addError(msg: string) {
     if (pendingErrors) {
-        if (!pendingErrors.includes(msg)) pendingErrors.push(msg);
+        if (!pendingErrors.includes(msg)) {
+            pendingErrors.push(msg);
+        }
     } else if (!ERRORS.value.includes(msg)) {
         ERRORS.value = [...ERRORS.value, msg];
     }

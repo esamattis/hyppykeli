@@ -11,6 +11,7 @@ import type {
     JumpRunCalculation,
     WindAtHeight,
     FreefallDriftPoint,
+    WindVector,
 } from "#app/map/types.ts";
 import type { LatLngLiteral } from "leaflet";
 
@@ -30,15 +31,19 @@ export function createJumpRunCalculator() {
             settings.speedKmh,
             settings.exitHeight,
         ]);
-        if (previous && key === previousKey) return previous;
+        if (previous && key === previousKey) {
+            return previous;
+        }
+
         const velocity = getJumpRunVelocity(winds, settings);
         const paths = new Map<string, FreefallDriftPoint[] | null>();
         previousKey = key;
+
         previous = {
             velocity,
             drift(jumper) {
                 const profile = `${jumper.speedKmh}/${jumper.openingHeight}`;
-                if (!paths.has(profile))
+                if (!paths.has(profile)) {
                     paths.set(
                         profile,
                         velocity
@@ -51,9 +56,12 @@ export function createJumpRunCalculator() {
                               )
                             : null,
                     );
+                }
+
                 return paths.get(profile) ?? null;
             },
         };
+
         return previous;
     };
 }
@@ -66,15 +74,12 @@ export function startForRunCenter(
     calculation: JumpRunCalculation,
 ): LatLngLiteral | null {
     const { velocity } = calculation;
-    if (!velocity || !group.length) return null;
-    return position(
-        jumpRunCoordinates(
-            target,
-            settings,
-            -(group.length - 1) / 2,
-            velocity.ground,
-        ),
-    );
+    if (!velocity || !group.length) {
+        return null;
+    }
+
+    const middleIndex = (group.length - 1) / 2;
+    return exitPosition(target, settings, -middleIndex, velocity.ground);
 }
 
 /** First-exit position that puts the middle openings on the target. */
@@ -85,35 +90,28 @@ export function startForOpeningTarget(
     calculation: JumpRunCalculation,
 ): LatLngLiteral | null {
     const { velocity } = calculation;
-    if (!velocity || !group.length) return null;
-    const middleIndex = Math.max(0, (group.length - 1) / 2);
-    const middleJumpers = group.slice(
-        Math.floor(middleIndex),
-        Math.ceil(middleIndex) + 1,
-    );
-    if (!middleJumpers.length) return null;
-    const openingOffset = middleJumpers.reduce(
-        (offset, jumper) => {
-            const path = calculation.drift(jumper);
-            const opening = path?.[path.length - 1];
-            return {
-                east: offset.east + (opening?.east ?? 0) / middleJumpers.length,
-                north:
-                    offset.north + (opening?.north ?? 0) / middleJumpers.length,
-            };
-        },
-        { east: 0, north: 0 },
-    );
-    const middleExit = position(
-        driftCoordinates(target, {
-            height: 0,
-            east: -openingOffset.east,
-            north: -openingOffset.north,
-        }),
-    );
-    return position(
-        jumpRunCoordinates(middleExit, settings, -middleIndex, velocity.ground),
-    );
+    if (!velocity || !group.length) {
+        return null;
+    }
+
+    const openingOffsets = middleIndexes(group.length)
+        .flatMap((index) => group[index] ?? [])
+        .map(
+            (jumper) =>
+                calculation.drift(jumper)?.at(-1) ?? { east: 0, north: 0 },
+        );
+    if (!openingOffsets.length) {
+        return null;
+    }
+
+    const middleExit = driftPosition(target, {
+        height: 0,
+        east: -average(openingOffsets.map((offset) => offset.east)),
+        north: -average(openingOffsets.map((offset) => offset.north)),
+    });
+
+    const middleIndex = (group.length - 1) / 2;
+    return exitPosition(middleExit, settings, -middleIndex, velocity.ground);
 }
 
 /** Where the middle of the group opens for an existing run. */
@@ -124,32 +122,22 @@ export function openingTargetForRun(
     calculation: JumpRunCalculation,
 ): LatLngLiteral | null {
     const { velocity } = calculation;
-    if (!velocity || !group.length) return null;
-    const middleIndex = Math.max(0, (group.length - 1) / 2);
-    const indexes = [
-        ...new Set([Math.floor(middleIndex), Math.ceil(middleIndex)]),
-    ];
-    const openings: LatLngLiteral[] = [];
-    for (const index of indexes) {
-        const jumper = group[index];
-        if (!jumper) continue;
-        const exit = position(
-            jumpRunCoordinates(start, settings, index, velocity.ground),
-        );
-        const path = calculation.drift(jumper);
-        const opening = path?.[path.length - 1];
-        if (!opening) continue;
-        openings.push(position(driftCoordinates(exit, opening)));
+    if (!velocity || !group.length) {
+        return null;
     }
-    if (!openings.length) return null;
-    return {
-        lat:
-            openings.reduce((sum, point) => sum + point.lat, 0) /
-            openings.length,
-        lng:
-            openings.reduce((sum, point) => sum + point.lng, 0) /
-            openings.length,
-    };
+
+    const openings = middleIndexes(group.length).flatMap((index) => {
+        const jumper = group[index];
+        const freefall = jumper && calculation.drift(jumper)?.at(-1);
+        if (!freefall) {
+            return [];
+        }
+
+        const exit = exitPosition(start, settings, index, velocity.ground);
+        return [driftPosition(exit, freefall)];
+    });
+
+    return openings.length ? averagePosition(openings) : null;
 }
 
 /**
@@ -164,15 +152,17 @@ export function landingTargetForRun(
     calculation: JumpRunCalculation,
     canopyWinds: WindAtHeight[],
 ): LatLngLiteral | null {
-    if (!calculation.velocity || !group.length) return null;
-    const middleIndex = (group.length - 1) / 2;
-    const indexes = [
-        ...new Set([Math.floor(middleIndex), Math.ceil(middleIndex)]),
-    ];
-    const landings = [];
-    for (const index of indexes) {
+    const { velocity } = calculation;
+    if (!velocity || !group.length) {
+        return null;
+    }
+
+    const landingPosition = (index: number): LatLngLiteral | null => {
         const jumper = group[index];
-        if (!jumper) return null;
+        if (!jumper) {
+            return null;
+        }
+
         const freefall = calculation.drift(jumper)?.at(-1);
         const canopy = getCanopyDrift(
             canopyWinds,
@@ -180,24 +170,57 @@ export function landingTargetForRun(
             settings.canopyDescentRateMps,
             CANOPY_PATTERN_HEIGHT,
         )?.at(-1);
-        if (!freefall || !canopy) return null;
-        const exit = position(
-            jumpRunCoordinates(
-                start,
-                settings,
-                index,
-                calculation.velocity.ground,
-            ),
-        );
-        const opening = position(driftCoordinates(exit, freefall));
-        landings.push(position(driftCoordinates(opening, canopy)));
-    }
-    return {
-        lat:
-            landings.reduce((sum, landing) => sum + landing.lat, 0) /
-            landings.length,
-        lng:
-            landings.reduce((sum, landing) => sum + landing.lng, 0) /
-            landings.length,
+        if (!freefall || !canopy) {
+            return null;
+        }
+
+        const exit = exitPosition(start, settings, index, velocity.ground);
+        const opening = driftPosition(exit, freefall);
+        return driftPosition(opening, canopy);
     };
+
+    const landings: LatLngLiteral[] = [];
+    for (const index of middleIndexes(group.length)) {
+        const landing = landingPosition(index);
+        if (!landing) {
+            return null;
+        }
+
+        landings.push(landing);
+    }
+
+    return averagePosition(landings);
+}
+
+/** The middle index of a non-empty group, or both middle ones of an even group. */
+function middleIndexes(count: number) {
+    const middle = (count - 1) / 2;
+    return [...new Set([Math.floor(middle), Math.ceil(middle)])];
+}
+
+function average(values: number[]) {
+    return values.reduce((sum, value) => sum + value, 0) / values.length;
+}
+
+function averagePosition(positions: LatLngLiteral[]): LatLngLiteral {
+    return {
+        lat: average(positions.map((point) => point.lat)),
+        lng: average(positions.map((point) => point.lng)),
+    };
+}
+
+function driftPosition(
+    start: LatLngLiteral,
+    offset: FreefallDriftPoint,
+): LatLngLiteral {
+    return position(driftCoordinates(start, offset));
+}
+
+function exitPosition(
+    start: LatLngLiteral,
+    settings: JumpRunSettings,
+    index: number,
+    groundVelocity: WindVector,
+): LatLngLiteral {
+    return position(jumpRunCoordinates(start, settings, index, groundVelocity));
 }

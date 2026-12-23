@@ -1,11 +1,25 @@
-import type { OpenMeteoWeatherData } from "#app/weather/types.ts";
-import type { ResponseCachePolicy } from "#app/shared/fetchCached.ts";
+import { z } from "zod";
+import type { OpenMeteoWeatherData } from "#app/weather/providers/openMeteo.ts";
+import type { ResponseCacheTiming } from "#app/shared/fetchCached.ts";
 import type {
     RoadStationObservations,
     RoadStationHistory,
 } from "#app/weather/providers/digitraffic.ts";
 
 const MINUTE = 60_000;
+
+const measuredValueSchema = z.object({ measuredTime: z.string() });
+
+/** The newest measurement time among the values that have one. */
+function latestMeasurement(values: unknown[]) {
+    return Math.max(
+        ...values.flatMap((value) => {
+            // The provider logs invalid values when it reads them.
+            const { data } = measuredValueSchema.safeParse(value);
+            return data ? [Date.parse(data.measuredTime)] : [];
+        }),
+    );
+}
 
 // Freshness limits for every API response live here. Either age limit can
 // trigger a refresh; failed attempts use the shared automatic retry schedule.
@@ -46,7 +60,7 @@ export function fmiForecastCache(
     coordinates: string,
     range: number,
     startTime: Date,
-): ResponseCachePolicy<string> {
+): ResponseCacheTiming<string> {
     return {
         ...CACHE_POLICIES.fmiForecast,
         key: `fmi:forecast:${coordinates}:${range}:${startTime.toDateString()}`,
@@ -56,7 +70,7 @@ export function fmiForecastCache(
 export function fmiObservationCache(
     station: string,
     startTime: Date,
-): ResponseCachePolicy<string> {
+): ResponseCacheTiming<string> {
     return {
         ...CACHE_POLICIES.groundObservations,
         key: `fmi:observations:${station}:${observationRange(startTime)}`,
@@ -65,6 +79,7 @@ export function fmiObservationCache(
                 text,
                 "application/xml",
             );
+
             return Math.max(
                 ...Array.from(doc.getElementsByTagNameNS("*", "time"), (node) =>
                     Date.parse(node.textContent ?? ""),
@@ -74,35 +89,27 @@ export function fmiObservationCache(
     };
 }
 
-export const ROAD_OBSERVATION_CACHE: ResponseCachePolicy<RoadStationObservations> =
+export const ROAD_OBSERVATION_CACHE: ResponseCacheTiming<RoadStationObservations> =
     {
         ...CACHE_POLICIES.groundObservations,
-        measurementTime: (data) =>
-            Math.max(
-                ...data.sensorValues.map((value) =>
-                    Date.parse(value.measuredTime),
-                ),
-            ),
+        measurementTime: (data) => latestMeasurement(data.sensorValues),
     };
 
 export function roadHistoryCache(
     station: string,
     startTime: Date,
-): ResponseCachePolicy<RoadStationHistory> {
+): ResponseCacheTiming<RoadStationHistory> {
     return {
         ...CACHE_POLICIES.groundObservations,
         key: `digitraffic:history:${station}:${observationRange(startTime)}`,
-        measurementTime: (data) =>
-            Math.max(
-                ...data.values.map((value) => Date.parse(value.measuredTime)),
-            ),
+        measurementTime: (data) => latestMeasurement(data.values),
     };
 }
 
 export function openMeteoCache(
     latitude: number,
     longitude: number,
-): ResponseCachePolicy<OpenMeteoWeatherData> {
+): ResponseCacheTiming<OpenMeteoWeatherData> {
     return {
         ...CACHE_POLICIES.openMeteoForecast,
         key: `open-meteo:${latitude},${longitude}`,

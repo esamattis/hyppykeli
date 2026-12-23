@@ -8,6 +8,85 @@ import {
     hasValidAverageWindData,
 } from "#app/weather/calculations.ts";
 import { LATEST_OBSERVATION, OBSERVATIONS } from "#app/weather/state.ts";
+import type { WindRange } from "#app/weather/calculations.ts";
+import type { WeatherData } from "#app/weather/types.ts";
+
+type WindMetric = "gust" | "speed" | "direction";
+
+/** Add the latest reading when it comes from another source than the history. */
+function withLatest(
+    observations: WeatherData[],
+    latest: WeatherData | undefined,
+) {
+    if (!latest || observations.includes(latest)) {
+        return observations;
+    }
+
+    return [latest, ...observations];
+}
+
+/** A warning when the gust or direction varied a lot during the last hour. */
+function variationWarning(metric: "gust" | "direction", range: WindRange) {
+    const variation = range.max - range.min;
+    const threshold = metric === "gust" ? 8 : 100;
+    if (!(variation >= threshold)) {
+        return null;
+    }
+
+    const label = t(
+        metric === "gust"
+            ? "weather.gustVariationWarning"
+            : "weather.directionVariationWarning",
+        variation.toFixed(1),
+    );
+
+    return (
+        <span
+            class="wind-variation-warning text-rem-1-5"
+            data-tooltip={label}
+            tabindex={0}
+        >
+            <Icon name="warning" label={label} />
+        </span>
+    );
+}
+
+function HourlyRange({
+    metric,
+    range,
+}: {
+    metric: WindMetric;
+    range: WindRange | undefined;
+}) {
+    if (!range) {
+        return null;
+    }
+
+    const unit = metric === "direction" ? "°" : " m/s";
+    const warning = metric === "speed" ? null : variationWarning(metric, range);
+    const help = t(
+        metric === "direction"
+            ? "weather.directionVariationHelp"
+            : "weather.windVariationHelp",
+    );
+
+    return (
+        <dd class="hourly-variation-row text-rem-1-25 font-heading">
+            <span
+                class={
+                    "hourly-range text-rem-0-8" +
+                    (warning ? " has-warning font-bold" : " font-normal")
+                }
+                data-tooltip={help}
+                tabindex={0}
+            >
+                Δ {Math.round(range.max - range.min)}
+                {unit}
+            </span>
+            {warning}
+        </dd>
+    );
+}
 
 export function WindSummary() {
     const obs = LATEST_OBSERVATION.value;
@@ -20,71 +99,11 @@ export function WindSummary() {
         );
     }
 
-    const observations =
-        obs && OBSERVATIONS.value.includes(obs)
-            ? OBSERVATIONS.value
-            : obs
-              ? [obs, ...OBSERVATIONS.value]
-              : OBSERVATIONS.value;
+    const observations = withLatest(OBSERVATIONS.value, obs);
     const now = Date.now();
     const gustRange = getHourlyWindRange(observations, "gust", now);
+    const speedRange = getHourlyWindRange(observations, "speed", now);
     const directionRange = getHourlyWindRange(observations, "direction", now);
-    function hourlyRange(key: "gust" | "speed" | "direction") {
-        const range =
-            key === "gust"
-                ? gustRange
-                : key === "direction"
-                  ? directionRange
-                  : getHourlyWindRange(observations, key, now);
-        if (!range) return null;
-        const unit = key === "direction" ? "°" : " m/s";
-        const warning = key === "speed" ? null : variationWarning(key);
-        return (
-            <dd class="hourly-variation-row text-rem-1-25 font-heading">
-                <span
-                    class={
-                        "hourly-range text-rem-0-8" +
-                        (warning ? " has-warning font-bold" : " font-normal")
-                    }
-                    data-tooltip={t(
-                        key === "direction"
-                            ? "weather.directionVariationHelp"
-                            : "weather.windVariationHelp",
-                    )}
-                    tabindex={0}
-                >
-                    Δ {Math.round(range.max - range.min)}
-                    {unit}
-                </span>
-                {warning}
-            </dd>
-        );
-    }
-    function variationWarning(key: "gust" | "direction") {
-        const range = key === "gust" ? gustRange : directionRange;
-        if (
-            !range ||
-            !(key === "gust"
-                ? range.max - range.min >= 8
-                : range.max - range.min >= 100)
-        )
-            return null;
-        const label = t(
-            key === "gust"
-                ? "weather.gustVariationWarning"
-                : "weather.directionVariationWarning",
-            (range.max - range.min).toFixed(1),
-        );
-        return (
-            <span
-                class="wind-variation-warning text-rem-1-5"
-                data-tooltip={label}
-                tabindex={0}
-            >
-                <Icon name="warning" label={label} />
-            </span>
-        );
-    }
 
     return (
         <div class="WindSummary wind-summary">
@@ -94,7 +113,7 @@ export function WindSummary() {
                     <dd class="gust-value-row text-rem-1-25 font-heading">
                         <GustReading />
                     </dd>
-                    {hourlyRange("gust")}
+                    <HourlyRange metric="gust" range={gustRange} />
                 </div>
                 <div class="latest-wind-cell">
                     <dt class="text-rem-0-85">{t("weather.wind")}</dt>
@@ -102,7 +121,7 @@ export function WindSummary() {
                         {obs?.speed?.toFixed(0) ?? "?"}
                         <span class="unit text-em-0-65 font-normal">m/s</span>
                     </dd>
-                    {hourlyRange("speed")}
+                    <HourlyRange metric="speed" range={speedRange} />
                 </div>
                 <div class="latest-wind-cell">
                     <dt class="text-rem-0-85">{t("weather.direction")}</dt>
@@ -112,7 +131,7 @@ export function WindSummary() {
                             value={true}
                         />
                     </dd>
-                    {hourlyRange("direction")}
+                    <HourlyRange metric="direction" range={directionRange} />
                 </div>
             </dl>
         </div>

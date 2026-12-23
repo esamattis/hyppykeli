@@ -13,7 +13,10 @@ export function useFullWindow(
     );
 
     useLayoutEffect(() => {
-        if (!fullWindow) return;
+        if (!fullWindow) {
+            return;
+        }
+
         const previousOverflow = document.body.style.overflow;
         document.body.style.overflow = "hidden";
         return () => {
@@ -22,16 +25,23 @@ export function useFullWindow(
     }, [fullWindow]);
 
     useLayoutEffect(() => {
-        if (!fullWindow && !placingDirection) return;
+        if (!fullWindow && !placingDirection) {
+            return;
+        }
+
         const exit = (event: KeyboardEvent) => {
             if (
                 event.key === "Escape" &&
                 !document.querySelector("dialog:modal")
             ) {
-                if (placingDirection) leaveDirectionMode();
-                else setFullWindow(false);
+                if (placingDirection) {
+                    leaveDirectionMode();
+                } else {
+                    setFullWindow(false);
+                }
             }
         };
+
         document.addEventListener("keydown", exit);
         return () => {
             document.removeEventListener("keydown", exit);

@@ -1,24 +1,28 @@
 import { signal } from "@preact/signals";
+import { z } from "zod";
 
-type ThemePreference = "system" | "light" | "dark";
+// Anything else that is stored or set on the page means following the system.
+const themePreferenceSchema = z
+    .enum(["system", "light", "dark"])
+    .catch("system");
 
-function parsePreference(value: string | null | undefined): ThemePreference {
-    return value === "light" || value === "dark" ? value : "system";
-}
+type ThemePreference = z.infer<typeof themePreferenceSchema>;
 
 // Defaults match the prerendered landing page. startTheme() then picks up the
 // saved preference that headInit.ts has already put on the root element.
 export const THEME_PREFERENCE = signal<ThemePreference>("system");
 export const RESOLVED_THEME = signal<"light" | "dark">("light");
 
+function systemTheme() {
+    return matchMedia("(prefers-color-scheme: dark)").matches
+        ? "dark"
+        : "light";
+}
+
 function applyTheme() {
     const preference = THEME_PREFERENCE.value;
-    const theme =
-        preference === "system"
-            ? matchMedia("(prefers-color-scheme: dark)").matches
-                ? "dark"
-                : "light"
-            : preference;
+    const theme = preference === "system" ? systemTheme() : preference;
+
     document.documentElement.dataset.themePreference = preference;
     document.documentElement.dataset.theme = theme;
     RESOLVED_THEME.value = theme;
@@ -35,20 +39,31 @@ export function setThemePreference(preference: ThemePreference) {
 }
 
 let started = false;
+
 export function startTheme() {
-    if (started) return;
+    if (started) {
+        return;
+    }
+
     started = true;
-    THEME_PREFERENCE.value = parsePreference(
+
+    THEME_PREFERENCE.value = themePreferenceSchema.parse(
         document.documentElement.dataset.themePreference,
     );
+
     applyTheme();
+
     matchMedia("(prefers-color-scheme: dark)").addEventListener(
         "change",
         applyTheme,
     );
+
     window.addEventListener("storage", (event) => {
-        if (event.key !== "theme" && event.key !== null) return;
-        THEME_PREFERENCE.value = parsePreference(event.newValue);
+        if (event.key !== "theme" && event.key !== null) {
+            return;
+        }
+
+        THEME_PREFERENCE.value = themePreferenceSchema.parse(event.newValue);
         applyTheme();
     });
 }

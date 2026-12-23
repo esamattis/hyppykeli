@@ -5,6 +5,7 @@ import { Icon } from "#app/shared/icons.tsx";
 import { t } from "#app/i18n/index.ts";
 
 const modes = ["system", "light", "dark"] as const;
+
 const icons = {
     system: "monitor",
     light: "sun",

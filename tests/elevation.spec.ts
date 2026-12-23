@@ -26,7 +26,8 @@ async function useForecastWinds(page) {
             hourly[`windspeed_${level}hPa`] = [speed];
             hourly[`winddirection_${level}hPa`] = [0];
         }
-        OM_DATA.value = { utc_offset_seconds: 0, elevation: 0, hourly } as any;
+        const forecast: any = { utc_offset_seconds: 0, elevation: 0, hourly };
+        OM_DATA.value = forecast;
     });
 }
 
@@ -181,11 +182,12 @@ test("forecast heights drive map labels, wind calculations and unrestricted exit
             hourly[`windspeed_${level}hPa`] = [(altitude - 200.5) / 100];
             hourly[`winddirection_${level}hPa`] = [0];
         }
-        OM_DATA.value = {
+        const forecast: any = {
             utc_offset_seconds: 0,
             elevation: 100,
             hourly,
-        } as any;
+        };
+        OM_DATA.value = forecast;
         const data = getMapWindData();
         return {
             heights: data.freefallWinds.map((wind) => wind.height),
@@ -386,8 +388,9 @@ test("drawn canopy paths join the opening and integrate elevation-adjusted wind 
                 ["freefall-drift-line", "parachute-drift-line"].includes(
                     this.options.className,
                 )
-            )
+            ) {
                 layers.add(this);
+            }
             return original.call(this, coordinates);
         };
         window.driftGeometry = () =>
@@ -416,7 +419,8 @@ test("drawn canopy paths join the opening and integrate elevation-adjusted wind 
             hourly[`winddirection_${level}hPa`] = [level === "1000" ? 90 : 0];
         }
         navigateQs({ MANUAL_upper_winds: undefined, elevation: "200" });
-        OM_DATA.value = { utc_offset_seconds: 0, elevation: 0, hourly } as any;
+        const forecast: any = { utc_offset_seconds: 0, elevation: 0, hourly };
+        OM_DATA.value = forecast;
     });
     const geometry = () => page.evaluate(() => window.driftGeometry());
     await expect.poll(async () => Object.keys(await geometry()).length).toBe(2);

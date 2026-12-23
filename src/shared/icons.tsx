@@ -1,4 +1,5 @@
 import { cx } from "#app/shared/cx.ts";
+import { toRadians } from "#app/shared/angles.ts";
 import "./icons.css";
 
 export interface IconProps {
@@ -406,8 +407,10 @@ export function Icon({
 }
 
 export function WindArrow({ direction, size = "1em", label }: WindArrowProps) {
-    if (direction == null || !Number.isFinite(direction) || direction < 0)
+    if (direction == null || !Number.isFinite(direction) || direction < 0) {
         return null;
+    }
+
     // Bearings name the wind's origin. Our north-facing arrow shows its travel.
     return (
         <Icon
@@ -432,6 +435,7 @@ export function CloudCoverIcon({
     size?: number | string;
 }) {
     const step = Math.round(Math.min(100, Math.max(0, percentage)) / 20);
+
     const names = [
         "cloudClear",
         "cloudNsc",
@@ -448,8 +452,10 @@ export function PieChart({ percentage }: { percentage: number }) {
     const adjustedPercentage = Math.min(100, Math.max(0, percentage));
     const angle = (adjustedPercentage / 100) * 360;
     const largeArcFlag = angle > 180 ? 1 : 0;
-    const endX = 50 + 50 * Math.cos(((angle - 90) * Math.PI) / 180);
-    const endY = 50 + 50 * Math.sin(((angle - 90) * Math.PI) / 180);
+    // SVG angles start at three o'clock, the chart at twelve.
+    const endAngle = toRadians(angle - 90);
+    const endX = 50 + 50 * Math.cos(endAngle);
+    const endY = 50 + 50 * Math.sin(endAngle);
 
     return (
         <svg class="pie" width="20" height="20" viewBox="0 0 100 100">

@@ -21,10 +21,15 @@ export function Dialog(props: {
 
     useEffect(() => {
         const dialog = ref.current;
-        if (!dialog) return;
+        if (!dialog) {
+            return;
+        }
 
         const isBackdrop = (event: MouseEvent) => {
-            if (event.target !== dialog) return false;
+            if (event.target !== dialog) {
+                return false;
+            }
+
             const { left, right, top, bottom } = dialog.getBoundingClientRect();
             return (
                 event.clientX < left ||
@@ -35,11 +40,16 @@ export function Dialog(props: {
         };
 
         let startedOnBackdrop = false;
+
         const onPointerDown = (event: PointerEvent) => {
             startedOnBackdrop = isBackdrop(event);
         };
+
         const onClick = (event: MouseEvent) => {
-            if (startedOnBackdrop && isBackdrop(event)) dialog.close();
+            if (startedOnBackdrop && isBackdrop(event)) {
+                dialog.close();
+            }
+
             startedOnBackdrop = false;
         };
 

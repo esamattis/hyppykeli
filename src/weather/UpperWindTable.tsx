@@ -3,27 +3,25 @@ import { WindBarb } from "#app/map/WindBarb.tsx";
 import { getJumpRunExitHeight } from "#app/map/mapState.ts";
 import { DROPZONE_ELEVATION } from "#app/state/query.ts";
 import { isNullish } from "#app/shared/values.ts";
+import { normalizeDegrees, toDegrees, toRadians } from "#app/shared/angles.ts";
 import { t } from "#app/i18n/index.ts";
-import {
-    PRESSURE_LEVELS_RAW,
-    forecastTime,
-} from "#app/weather/providers/openMeteo.ts";
+import { forecastTime } from "#app/weather/providers/openMeteo.ts";
 import { ForecastAltitude } from "#app/weather/ForecastAltitude.tsx";
 import { WIND_LEVELS } from "#app/weather/windLevels.ts";
 import { OM_DATA } from "#app/weather/state.ts";
 import type {
     OpenMeteoWeatherData,
     OpenMeteoHourlyData,
-    OpenMeteoPressureLevel,
-} from "#app/weather/types.ts";
+} from "#app/weather/providers/openMeteo.ts";
+import type { OpenMeteoPressureLevel } from "#app/weather/types.ts";
 
-type AverageWindSpeeds = {
-    [key: string]: {
-        altitude?: number | null;
-        speed: number | null;
-        direction: number | null;
-    };
-};
+interface WindReading {
+    altitude?: number | null;
+    speed: number | null;
+    direction: number | null;
+}
+
+type AverageWindSpeeds = Record<string, WindReading>;
 
 type OpenMeteoDayData = Record<
     string,
@@ -41,8 +39,24 @@ interface WindTableDay {
     id?: string;
 }
 
+interface WindColumn {
+    key: string;
+    hour: string;
+    data: AverageWindSpeeds;
+    isCurrentBlock: boolean;
+    columnClass: string;
+}
+
+interface WindRow {
+    level: string;
+    pressure: string;
+    height: string;
+    altitude: number | null | undefined;
+}
+
 // Nominal heights identify warning bands; displayed labels use forecast heights.
 const PRESSURE_LEVELS = WIND_LEVELS.map(({ level, height }) => ({
+    level,
     pressure: `${level} hPa`,
     height: height.toString(),
 }));
@@ -59,15 +73,24 @@ const WIND_SPEED_CLASSES = [
 const ON_CANOPY_HEIGHTS = ["110", "800"];
 const FREE_FALL_HEIGHTS = ["1500", "3000", "4200", "5500", "7000"];
 
+/** Upper bounds in m/s for the first three wind speed classes. */
+const ON_CANOPY_LIMITS = [8, 11, 13]; // Oranssi 11-12 m/s, punainen 13 m/s ja yli
+const FREE_FALL_LIMITS = [8, 13, 18];
+
+/** The hour that starts the three-hour forecast block containing `hour`. */
+function getBlockStartHour(hour: number) {
+    return Math.floor(hour / 3) * 3;
+}
+
 function formatTableData({ hourly, utc_offset_seconds }: OpenMeteoWeatherData) {
     const todayData: OpenMeteoDayData = {};
-
     const tomorrowData: OpenMeteoDayData = {};
 
-    const blockStartHour = Math.floor(new Date().getHours() / 3) * 3;
+    const blockStartHour = getBlockStartHour(new Date().getHours());
+    const firstSlotToday = blockStartHour - 9;
 
     TIME_SLOTS.forEach((slot) => {
-        if (slot >= blockStartHour - 9) {
+        if (slot >= firstSlotToday) {
             todayData[slot] = getAverageData(
                 hourly,
                 slot,
@@ -75,6 +98,7 @@ function formatTableData({ hourly, utc_offset_seconds }: OpenMeteoWeatherData) {
                 utc_offset_seconds,
             );
         }
+
         tomorrowData[slot] = getAverageData(
             hourly,
             slot,
@@ -83,9 +107,90 @@ function formatTableData({ hourly, utc_offset_seconds }: OpenMeteoWeatherData) {
         );
     });
 
-    return { pressureLevels: PRESSURE_LEVELS, todayData, tomorrowData };
+    return { todayData, tomorrowData };
 }
 
+function levelKeys(level: OpenMeteoPressureLevel) {
+    const speedKey: `windspeed_${OpenMeteoPressureLevel}hPa` = `windspeed_${level}hPa`;
+    const directionKey: `winddirection_${OpenMeteoPressureLevel}hPa` = `winddirection_${level}hPa`;
+    const altitudeKey: `geopotential_height_${OpenMeteoPressureLevel}hPa` = `geopotential_height_${level}hPa`;
+
+    return { speedKey, directionKey, altitudeKey };
+}
+
+function readHour(
+    hourly: OpenMeteoHourlyData,
+    level: OpenMeteoPressureLevel,
+    index: number,
+): WindReading {
+    const { speedKey, directionKey, altitudeKey } = levelKeys(level);
+
+    return {
+        altitude: hourly[altitudeKey]?.[index] ?? null,
+        speed: hourly[speedKey]?.[index] ?? null,
+        direction: hourly[directionKey]?.[index] ?? null,
+    };
+}
+
+function finiteValues(
+    values: (number | null)[] | undefined,
+    indices: number[],
+) {
+    return indices.flatMap((index) => {
+        const value = values?.[index];
+        return typeof value === "number" && Number.isFinite(value)
+            ? [value]
+            : [];
+    });
+}
+
+function average(values: number[]) {
+    if (!values.length) {
+        return null;
+    }
+
+    return values.reduce((a, b) => a + b, 0) / values.length;
+}
+
+/** Circular mean; null when there are no readings or they cancel out. */
+function averageDirection(directions: number[]) {
+    const sinSum = directions.reduce(
+        (sum, direction) => sum + Math.sin(toRadians(direction)),
+        0,
+    );
+
+    const cosSum = directions.reduce(
+        (sum, direction) => sum + Math.cos(toRadians(direction)),
+        0,
+    );
+
+    if (!(Math.hypot(sinSum, cosSum) > 1e-10)) {
+        return null;
+    }
+
+    return normalizeDegrees(toDegrees(Math.atan2(sinSum, cosSum)));
+}
+
+function averageHours(
+    hourly: OpenMeteoHourlyData,
+    level: OpenMeteoPressureLevel,
+    indices: number[],
+): WindReading {
+    const { speedKey, directionKey, altitudeKey } = levelKeys(level);
+
+    return {
+        altitude: average(finiteValues(hourly[altitudeKey], indices)),
+        speed: average(finiteValues(hourly[speedKey], indices)),
+        direction: averageDirection(
+            finiteValues(hourly[directionKey], indices),
+        ),
+    };
+}
+
+/**
+ * Winds for one three-hour block. The ongoing block shows the current hour
+ * instead of an average.
+ */
 function getAverageData(
     hourly: OpenMeteoHourlyData,
     targetHour: number,
@@ -93,9 +198,9 @@ function getAverageData(
     offset: number,
 ) {
     const now = new Date();
-    const currentHour = now.getHours();
+
     const isCurrentBlock =
-        targetHour === Math.floor(currentHour / 3) * 3 && dayOffset === 0;
+        targetHour === getBlockStartHour(now.getHours()) && dayOffset === 0;
 
     const blockStart = new Date(now);
     blockStart.setDate(now.getDate() + dayOffset);
@@ -105,82 +210,37 @@ function getAverageData(
     const currentTime = new Date(now);
     currentTime.setMinutes(0, 0, 0);
 
-    const relevantIndices = hourly.time.flatMap((time, index) => {
+    const blockIndices = hourly.time.flatMap((time, index) => {
         const date = forecastTime(time, offset);
         return date >= blockStart && date < blockEnd ? [index] : [];
     });
 
-    const pressureLevels: OpenMeteoPressureLevel[] = WIND_LEVELS.map(
-        ({ level }) => level,
+    const currentIndex = hourly.time.findIndex(
+        (time) =>
+            forecastTime(time, offset).getTime() === currentTime.getTime(),
     );
 
     const result: AverageWindSpeeds = {};
 
-    pressureLevels.forEach((level) => {
-        const speedKey: `windspeed_${OpenMeteoPressureLevel}hPa` = `windspeed_${level}hPa`;
-        const directionKey: `winddirection_${OpenMeteoPressureLevel}hPa` = `winddirection_${level}hPa`;
-        const altitudeKey: `geopotential_height_${OpenMeteoPressureLevel}hPa` = `geopotential_height_${level}hPa`;
-
-        if (isCurrentBlock) {
-            const currentIndex = hourly.time.findIndex(
-                (time) =>
-                    forecastTime(time, offset).getTime() ===
-                    currentTime.getTime(),
-            );
-
-            result[level] = {
-                altitude: hourly[altitudeKey]?.[currentIndex] ?? null,
-                speed: hourly[speedKey]?.[currentIndex] ?? null,
-                direction: hourly[directionKey]?.[currentIndex] ?? null,
-            };
-        } else {
-            const speeds = relevantIndices
-                .map((i) => hourly[speedKey]?.[i])
-                .flatMap((value) =>
-                    typeof value === "number" && Number.isFinite(value)
-                        ? [value]
-                        : [],
-                );
-            const directions = relevantIndices
-                .map((i) => hourly[directionKey]?.[i])
-                .flatMap((value) =>
-                    typeof value === "number" && Number.isFinite(value)
-                        ? [value]
-                        : [],
-                );
-            const sinSum = directions.reduce(
-                (sum, direction) => sum + Math.sin((direction * Math.PI) / 180),
-                0,
-            );
-            const cosSum = directions.reduce(
-                (sum, direction) => sum + Math.cos((direction * Math.PI) / 180),
-                0,
-            );
-
-            const altitudes = relevantIndices.flatMap((i) => {
-                const altitude = hourly[altitudeKey]?.[i];
-                return typeof altitude === "number" && Number.isFinite(altitude)
-                    ? [altitude]
-                    : [];
-            });
-            result[level] = {
-                altitude: altitudes.length
-                    ? altitudes.reduce((a, b) => a + b, 0) / altitudes.length
-                    : null,
-                speed:
-                    speeds.length > 0
-                        ? speeds.reduce((a, b) => a + b, 0) / speeds.length
-                        : null,
-                direction:
-                    Math.hypot(sinSum, cosSum) > 1e-10
-                        ? ((Math.atan2(sinSum, cosSum) * 180) / Math.PI + 360) %
-                          360
-                        : null,
-            };
-        }
-    });
+    for (const { level } of WIND_LEVELS) {
+        result[level] = isCurrentBlock
+            ? readHour(hourly, level, currentIndex)
+            : averageHours(hourly, level, blockIndices);
+    }
 
     return { data: result, isCurrentBlock };
+}
+
+function getSpeedLimits(height: string) {
+    if (ON_CANOPY_HEIGHTS.includes(height)) {
+        return ON_CANOPY_LIMITS;
+    }
+
+    if (FREE_FALL_HEIGHTS.includes(height)) {
+        return FREE_FALL_LIMITS;
+    }
+
+    return undefined;
 }
 
 const getWindSpeedClass = (speed: number | null, height: string | null) => {
@@ -188,22 +248,27 @@ const getWindSpeedClass = (speed: number | null, height: string | null) => {
         return "";
     }
 
-    if (ON_CANOPY_HEIGHTS.includes(height)) {
-        if (speed < 8) return WIND_SPEED_CLASSES[0];
-        if (speed < 11) return WIND_SPEED_CLASSES[1];
-        if (speed < 13) return WIND_SPEED_CLASSES[2]; // Oranssi 11-12 m/s
-        return WIND_SPEED_CLASSES[3]; // Punainen 13 m/s ja yli
-    } else if (FREE_FALL_HEIGHTS.includes(height)) {
-        if (speed < 8) return WIND_SPEED_CLASSES[0];
-        if (speed < 13) return WIND_SPEED_CLASSES[1];
-        if (speed < 18) return WIND_SPEED_CLASSES[2];
-        return WIND_SPEED_CLASSES[3];
+    const limits = getSpeedLimits(height);
+    if (!limits) {
+        return "";
     }
-    return "";
+
+    const index = limits.findIndex((limit) => speed < limit);
+    return WIND_SPEED_CLASSES[index === -1 ? limits.length : index];
 };
 
 function roundToNearestFive(num: number | string) {
     return Math.round(Number(num) / 5) * 5;
+}
+
+function roundDirection(direction: number | null | undefined, hourly: boolean) {
+    if (isNullish(direction)) {
+        return null;
+    }
+
+    return hourly
+        ? Math.round(direction)
+        : roundToNearestFive(direction.toFixed(0));
 }
 
 export function WindCell({
@@ -212,24 +277,22 @@ export function WindCell({
     height,
     hourly = false,
 }: {
-    data?: {
-        speed: number | null;
-        direction: number | null;
-        altitude?: number | null;
-    };
+    data?: WindReading;
     columnClass: string;
     height: string;
     hourly?: boolean;
 }) {
-    if (!data) return <td class={columnClass}>-</td>;
+    if (!data) {
+        return <td class={columnClass}>-</td>;
+    }
 
     const { speed, direction } = data;
     const speedInMS = isNullish(speed) ? null : Math.round(speed);
-    const roundedDirection = isNullish(direction)
-        ? null
-        : hourly
-          ? Math.round(direction)
-          : roundToNearestFive(direction.toFixed(0));
+    const roundedDirection = roundDirection(direction, hourly);
+
+    const directionLabel = isNullish(direction)
+        ? undefined
+        : `${t("weather.direction")}: ${roundedDirection}°`;
 
     return (
         <td
@@ -242,16 +305,8 @@ export function WindCell({
                 <div
                     class="wind-direction"
                     tabindex={isNullish(direction) ? undefined : 0}
-                    data-tooltip={
-                        isNullish(direction)
-                            ? undefined
-                            : `${t("weather.direction")}: ${roundedDirection}°`
-                    }
-                    aria-label={
-                        isNullish(direction)
-                            ? undefined
-                            : `${t("weather.direction")}: ${roundedDirection}°`
-                    }
+                    data-tooltip={directionLabel}
+                    aria-label={directionLabel}
                 >
                     <WindBarb speed={speed} direction={direction} />
                 </div>
@@ -260,6 +315,136 @@ export function WindCell({
                 <div class="wind-speed text-rem-0-5">{speedInMS} m/s</div>
             )}
         </td>
+    );
+}
+
+function getColumnClass({
+    day,
+    hour,
+    isCurrentBlock,
+    firstUpcomingHour,
+}: {
+    day: WindTableDay;
+    hour: string;
+    isCurrentBlock: boolean;
+    firstUpcomingHour: number;
+}) {
+    if (!day.isToday) {
+        return day.isPast ? "past-column" : "";
+    }
+
+    if (isCurrentBlock) {
+        return "current-column";
+    }
+
+    return parseInt(hour) < firstUpcomingHour ? "past-column" : "";
+}
+
+/** Columns with at least one reading; days without any are left out. */
+function getVisibleDays(days: WindTableDay[], firstUpcomingHour: number) {
+    return days.flatMap((day, dayIndex) => {
+        const columns = Object.entries(day.tableData).flatMap(
+            ([hour, { data, isCurrentBlock }]): WindColumn[] => {
+                const hasData = Object.values(data).some(
+                    ({ speed, direction }) =>
+                        !isNullish(speed) || !isNullish(direction),
+                );
+                if (!hasData) {
+                    return [];
+                }
+
+                const columnClass = getColumnClass({
+                    day,
+                    hour,
+                    isCurrentBlock,
+                    firstUpcomingHour,
+                });
+
+                return [
+                    {
+                        key: `${dayIndex}-${hour}`,
+                        hour,
+                        data,
+                        isCurrentBlock,
+                        columnClass,
+                    },
+                ];
+            },
+        );
+
+        return columns.length > 0
+            ? [{ title: day.title, id: day.id, columns }]
+            : [];
+    });
+}
+
+/** Prefer the current forecast height, else the first one in the table. */
+function getRowAltitude(columns: WindColumn[], level: string) {
+    const currentAltitude = columns.find((column) => column.isCurrentBlock)
+        ?.data[level]?.altitude;
+
+    if (Number.isFinite(currentAltitude)) {
+        return currentAltitude;
+    }
+
+    return columns
+        .map((column) => column.data[level]?.altitude)
+        .find((value) => Number.isFinite(value));
+}
+
+function formatHour(hour: number) {
+    return hour.toString().padStart(2, "0");
+}
+
+function getColumnLabel(
+    { hour, isCurrentBlock }: WindColumn,
+    hourly: boolean,
+    currentHour: number,
+) {
+    if (isCurrentBlock) {
+        return `${currentHour}:00`;
+    }
+
+    const startHour = parseInt(hour);
+    if (hourly) {
+        return `${startHour}:00`;
+    }
+
+    const endHour = (startHour + 3) % 24;
+    return `${formatHour(startHour)}-${formatHour(endHour)}`;
+}
+
+function WindTableRow({
+    row: { level, pressure, height, altitude },
+    columns,
+    hourly,
+}: {
+    row: WindRow;
+    columns: WindColumn[];
+    hourly: boolean;
+}) {
+    return (
+        <tr>
+            <th scope="row" class="pressure-cell font-bold">
+                {isNullish(altitude) ? (
+                    pressure
+                ) : (
+                    <ForecastAltitude
+                        height={altitude}
+                        reference={`${pressure} · ${t("cloud.altitudeSeaLevel")}`}
+                    />
+                )}
+            </th>
+            {columns.map(({ key, data, columnClass }) => (
+                <WindCell
+                    key={key}
+                    data={data[level]}
+                    columnClass={columnClass}
+                    height={height}
+                    hourly={hourly}
+                />
+            ))}
+        </tr>
     );
 }
 
@@ -273,58 +458,39 @@ export function WindTable({
     const currentHour = new Date().getHours();
     const exitHeight = getJumpRunExitHeight();
     const elevation = DROPZONE_ELEVATION.value;
-    const blockStartHour = Math.floor(currentHour / 3) * 3;
-    const visibleDays = days.flatMap(
-        ({ title, tableData, isToday, isPast, id }, dayIndex) => {
-            const columns = Object.entries(tableData).flatMap(
-                ([hour, { data, isCurrentBlock }]) => {
-                    const hasData = Object.values(data).some(
-                        ({ speed, direction }) =>
-                            !isNullish(speed) || !isNullish(direction),
-                    );
-                    if (!hasData) return [];
 
-                    return {
-                        key: `${dayIndex}-${hour}`,
-                        hour,
-                        data,
-                        isCurrentBlock,
-                        columnClass: !isToday
-                            ? isPast
-                                ? "past-column"
-                                : ""
-                            : isCurrentBlock
-                              ? "current-column"
-                              : parseInt(hour) <
-                                  (hourly ? currentHour : blockStartHour)
-                                ? "past-column"
-                                : "",
-                    };
-                },
-            );
+    const firstUpcomingHour = hourly
+        ? currentHour
+        : getBlockStartHour(currentHour);
+    const visibleDays = getVisibleDays(days, firstUpcomingHour);
+    const columns = visibleDays.flatMap((day) => day.columns);
 
-            return columns.length > 0 ? [{ title, id, columns }] : [];
-        },
+    const rows: WindRow[] = PRESSURE_LEVELS.map(
+        ({ level, pressure, height }) => ({
+            level,
+            pressure,
+            height,
+            altitude: getRowAltitude(columns, level),
+        }),
     );
-    const columns = visibleDays.flatMap(({ columns }) => columns);
-    const rows = PRESSURE_LEVELS.map(({ pressure, height }) => {
-        const level = pressure.split(" ")[0] ?? "";
-        const currentAltitude = columns.find((column) => column.isCurrentBlock)
-            ?.data[level]?.altitude;
-        const altitude = Number.isFinite(currentAltitude)
-            ? currentAltitude
-            : columns
-                  .map((column) => column.data[level]?.altitude)
-                  .find((value) => Number.isFinite(value));
-        return { pressure, height, altitude };
-    });
+
+    const isAboveExit = (altitude: number) => altitude - elevation > exitHeight;
+
     const levelAboveExit = Math.min(
         ...rows.flatMap(({ altitude }) =>
-            !isNullish(altitude) && altitude - elevation > exitHeight
-                ? [altitude]
-                : [],
+            !isNullish(altitude) && isAboveExit(altitude) ? [altitude] : [],
         ),
     );
+
+    // The compact table shows only one level above the exit height.
+    const visibleRows = rows.filter(({ altitude }) => {
+        const tooHigh =
+            !isNullish(altitude) &&
+            isAboveExit(altitude) &&
+            altitude !== levelAboveExit;
+
+        return hourly || !tooHigh;
+    });
 
     return (
         <div
@@ -338,76 +504,39 @@ export function WindTable({
                 <thead>
                     <tr>
                         <th />
-                        {visibleDays.map(
-                            ({ title, columns: dayColumns, id }) => (
-                                <th
-                                    id={id}
-                                    class="wind-table-title font-bold"
-                                    scope="colgroup"
-                                    colspan={dayColumns.length}
-                                >
-                                    {title}
-                                </th>
-                            ),
-                        )}
+                        {visibleDays.map((day) => (
+                            <th
+                                id={day.id}
+                                class="wind-table-title font-bold"
+                                scope="colgroup"
+                                colspan={day.columns.length}
+                            >
+                                {day.title}
+                            </th>
+                        ))}
                     </tr>
                     <tr>
                         <th scope="col">m</th>
-                        {columns.map(
-                            ({ key, hour, isCurrentBlock, columnClass }) => {
-                                const startHour = parseInt(hour);
-                                const endHour = (startHour + 3) % 24;
-                                const timeRange = `${startHour.toString().padStart(2, "0")}-${endHour.toString().padStart(2, "0")}`;
-                                return (
-                                    <th
-                                        key={key}
-                                        scope="col"
-                                        class={`time-header ${columnClass}`}
-                                    >
-                                        {hourly || isCurrentBlock
-                                            ? `${isCurrentBlock ? currentHour : startHour}:00`
-                                            : timeRange}
-                                    </th>
-                                );
-                            },
-                        )}
+                        {columns.map((column) => (
+                            <th
+                                key={column.key}
+                                scope="col"
+                                class={`time-header ${column.columnClass}`}
+                            >
+                                {getColumnLabel(column, hourly, currentHour)}
+                            </th>
+                        ))}
                     </tr>
                 </thead>
                 <tbody>
-                    {rows.map(({ pressure, height, altitude }) => {
-                        if (
-                            !hourly &&
-                            !isNullish(altitude) &&
-                            altitude - elevation > exitHeight &&
-                            altitude !== levelAboveExit
-                        )
-                            return null;
-                        return (
-                            <tr key={pressure}>
-                                <th scope="row" class="pressure-cell font-bold">
-                                    {isNullish(altitude) ? (
-                                        pressure
-                                    ) : (
-                                        <ForecastAltitude
-                                            height={altitude}
-                                            reference={`${pressure} · ${t("cloud.altitudeSeaLevel")}`}
-                                        />
-                                    )}
-                                </th>
-                                {columns.map(({ key, data, columnClass }) => (
-                                    <WindCell
-                                        key={key}
-                                        data={
-                                            data[pressure.split(" ")[0] ?? ""]
-                                        }
-                                        columnClass={columnClass}
-                                        height={height}
-                                        hourly={hourly}
-                                    />
-                                ))}
-                            </tr>
-                        );
-                    })}
+                    {visibleRows.map((row) => (
+                        <WindTableRow
+                            key={row.pressure}
+                            row={row}
+                            columns={columns}
+                            hourly={hourly}
+                        />
+                    ))}
                 </tbody>
             </table>
         </div>
@@ -417,7 +546,9 @@ export function WindTable({
 export function OpenMeteoTool() {
     const data = OM_DATA.value ? formatTableData(OM_DATA.value) : null;
 
-    if (!data) return <div>Loading...</div>;
+    if (!data) {
+        return <div>Loading...</div>;
+    }
 
     return (
         <WindTable
@@ -438,6 +569,98 @@ export function OpenMeteoTool() {
     );
 }
 
+/** The last three forecast hours before the current one stay visible. */
+function getRecentPastIndices(
+    { hourly, utc_offset_seconds }: OpenMeteoWeatherData,
+    currentHourStart: Date,
+) {
+    const pastHours = hourly.time
+        .map((time, index) => ({
+            time: forecastTime(time, utc_offset_seconds).getTime(),
+            index,
+        }))
+        .filter(({ time }) => time < currentHourStart.getTime());
+
+    const newestFirst = pastHours.sort((a, b) => b.time - a.time);
+
+    return new Set(newestFirst.slice(0, 3).map(({ index }) => index));
+}
+
+function getHourlyWinds(hourly: OpenMeteoHourlyData, index: number) {
+    const winds: AverageWindSpeeds = {};
+
+    for (const { level } of WIND_LEVELS) {
+        winds[level] = readHour(hourly, level, index);
+    }
+
+    return winds;
+}
+
+function createDay(date: Date, today: Date): WindTableDay {
+    const tomorrow = new Date(today);
+    tomorrow.setDate(today.getDate() + 1);
+    const todayStart = new Date(today);
+    todayStart.setHours(0, 0, 0, 0);
+
+    const dateKey = date.toDateString();
+    const isToday = dateKey === today.toDateString();
+    const isTomorrow = dateKey === tomorrow.toDateString();
+
+    let title = date.toLocaleDateString("fi-FI");
+    if (isToday) {
+        title = t("common.today");
+    } else if (isTomorrow) {
+        title = t("common.tomorrow");
+    }
+
+    return {
+        title,
+        tableData: {},
+        isToday,
+        isPast: date < todayStart,
+        id: isTomorrow ? "high-winds-tomorrow" : undefined,
+    };
+}
+
+/** Group the recent and the next 48 forecast hours by calendar day. */
+function getHourlyDays(data: OpenMeteoWeatherData) {
+    const today = new Date();
+    const currentHourStart = new Date(today);
+    currentHourStart.setMinutes(0, 0, 0);
+
+    const forecastEnd = new Date(
+        currentHourStart.getTime() + 48 * 60 * 60 * 1000,
+    );
+
+    const pastIndices = getRecentPastIndices(data, currentHourStart);
+    const days = new Map<string, WindTableDay>();
+
+    data.hourly.time.forEach((time, index) => {
+        const date = forecastTime(time, data.utc_offset_seconds);
+        if (date >= forecastEnd) {
+            return;
+        }
+
+        if (date < currentHourStart && !pastIndices.has(index)) {
+            return;
+        }
+
+        const dateKey = date.toDateString();
+        let day = days.get(dateKey);
+        if (!day) {
+            day = createDay(date, today);
+            days.set(dateKey, day);
+        }
+
+        day.tableData[date.getHours()] = {
+            data: getHourlyWinds(data.hourly, index),
+            isCurrentBlock: day.isToday && date.getHours() === today.getHours(),
+        };
+    });
+
+    return [...days.values()];
+}
+
 export function OpenMeteoRaw() {
     const data = OM_DATA.value;
 
@@ -445,69 +668,5 @@ export function OpenMeteoRaw() {
         return <div>Loading...</div>;
     }
 
-    const today = new Date();
-    const tomorrow = new Date(today);
-    tomorrow.setDate(today.getDate() + 1);
-    const currentHourStart = new Date(today);
-    currentHourStart.setMinutes(0, 0, 0);
-    const forecastEnd = new Date(
-        currentHourStart.getTime() + 48 * 60 * 60 * 1000,
-    );
-    const todayStart = new Date(today);
-    todayStart.setHours(0, 0, 0, 0);
-    const pastIndices = new Set(
-        data.hourly.time
-            .map((time, index) => ({
-                time: forecastTime(time, data.utc_offset_seconds).getTime(),
-                index,
-            }))
-            .filter(({ time }) => time < currentHourStart.getTime())
-            .sort((a, b) => b.time - a.time)
-            .slice(0, 3)
-            .map(({ index }) => index),
-    );
-    const days = new Map<string, WindTableDay>();
-
-    data.hourly.time.forEach((time, index) => {
-        const date = forecastTime(time, data.utc_offset_seconds);
-        if (date >= forecastEnd) return;
-        if (date < currentHourStart && !pastIndices.has(index)) return;
-        const dateKey = date.toDateString();
-        const isToday = dateKey === today.toDateString();
-        let day = days.get(dateKey);
-        if (!day) {
-            day = {
-                title: isToday
-                    ? t("common.today")
-                    : dateKey === tomorrow.toDateString()
-                      ? t("common.tomorrow")
-                      : date.toLocaleDateString("fi-FI"),
-                tableData: {},
-                isToday,
-                isPast: date < todayStart,
-                id:
-                    dateKey === tomorrow.toDateString()
-                        ? "high-winds-tomorrow"
-                        : undefined,
-            };
-            days.set(dateKey, day);
-        }
-        const winds: AverageWindSpeeds = {};
-        PRESSURE_LEVELS_RAW.forEach(({ pressure, key, directionKey }) => {
-            winds[pressure.split(" ")[0] ?? ""] = {
-                speed: data.hourly[key][index] ?? null,
-                direction: data.hourly[directionKey][index] ?? null,
-                altitude:
-                    data.hourly[
-                        `geopotential_height_${pressure.split(" ")[0] as OpenMeteoPressureLevel}hPa`
-                    ]?.[index] ?? null,
-            };
-        });
-        day.tableData[date.getHours()] = {
-            data: winds,
-            isCurrentBlock: isToday && date.getHours() === today.getHours(),
-        };
-    });
-
-    return <WindTable days={[...days.values()]} hourly={true} />;
+    return <WindTable days={getHourlyDays(data)} hourly={true} />;
 }

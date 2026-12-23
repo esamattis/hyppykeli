@@ -23,16 +23,19 @@ test.beforeEach(async ({ page, baseURL }) => {
             ({ Circle, Polyline }) => {
                 const setRadius = Circle.prototype.setRadius;
                 Circle.prototype.setRadius = function (radius) {
-                    if (this.options.className === "canopy-reach-area")
+                    if (this.options.className === "canopy-reach-area") {
                         window.canopyLayers.set(this, true);
+                    }
                     return setRadius.call(this, radius);
                 };
                 const setLatLngs = Polyline.prototype.setLatLngs;
                 Polyline.prototype.setLatLngs = function (points) {
-                    if (this.options.className === "freefall-drift-line")
+                    if (this.options.className === "freefall-drift-line") {
                         window.freefallLayers.add(this);
-                    if (this.options.className === "parachute-drift-line")
+                    }
+                    if (this.options.className === "parachute-drift-line") {
                         window.driftLayers.add(this);
+                    }
                     return setLatLngs.call(this, points);
                 };
             },

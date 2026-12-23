@@ -5,8 +5,12 @@ export { readMapQuery, writeMapQuery } from "../src/map/mapQuery.ts";
 
 export function mapQuerySnapshot(params, key) {
     const values = mapQueryKeys(key).map((field) => params.get(field));
-    if (values.every((value) => value === null)) return null;
-    if (values.every((value) => value === "null")) return "null";
+    if (values.every((value) => value === null)) {
+        return null;
+    }
+    if (values.every((value) => value === "null")) {
+        return "null";
+    }
     return values.join(",");
 }
 

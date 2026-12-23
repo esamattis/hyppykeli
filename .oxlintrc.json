@@ -1,0 +1,29 @@
+{
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "plugins": ["typescript", "unicorn", "oxc"],
+    "categories": { "correctness": "error" },
+    "options": { "reportUnusedDisableDirectives": "error" },
+    "rules": {
+        "curly": ["error", "all"],
+        "no-empty": "error",
+        "no-nested-ternary": "error",
+        "no-shadow": "error",
+        "typescript/ban-ts-comment": "error",
+        "typescript/consistent-type-assertions": [
+            "error",
+            { "assertionStyle": "never" }
+        ],
+        "typescript/no-explicit-any": "error",
+        "typescript/no-non-null-assertion": "error"
+    },
+    "overrides": [
+        {
+            "files": ["tests/**"],
+            "rules": {
+                "no-shadow": "off",
+                "typescript/no-explicit-any": "off"
+            }
+        }
+    ],
+    "ignorePatterns": ["dist/**", "test-results/**"]
+}

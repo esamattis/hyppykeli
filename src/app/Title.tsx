@@ -15,36 +15,117 @@ import {
 } from "#app/state/query.ts";
 import { useId, useRef, useState } from "preact/hooks";
 
-export function Title() {
+/** Degrees Celsius the air cools per kilometre of height. */
+const LAPSE_RATE_PER_KM = 6.5;
+
+const ALTITUDES_KM = [1, 2, 3, 4];
+
+/** Ground temperature with an estimate of the temperatures aloft. */
+function Temperatures({ ground, time }: { ground: number; time?: Date }) {
+    const temperatureAt = (km: number) => ground - LAPSE_RATE_PER_KM * km;
+
+    return (
+        <span>
+            <span class="nowrap">
+                {t("title.groundTemperature", ground.toFixed(0))}
+            </span>{" "}
+            <span class="nowrap">
+                {t("title.altitudeTemperature", temperatureAt(4).toFixed(0))}
+            </span>
+            <Help>
+                <p>{t("title.temperatureHelp")}</p>
+                <ul>
+                    {ALTITUDES_KM.map((km) => (
+                        <li>
+                            {`${km}km `}
+                            {temperatureAt(km).toFixed(1)}°C
+                        </li>
+                    ))}
+                </ul>
+                <p>
+                    <FromNow date={time} />
+                </p>
+            </Help>
+        </span>
+    );
+}
+
+/** Draft state of the dropzone name dialog. */
+function useNameEditor() {
     const dialogRef = useRef<HTMLDialogElement>(null);
     const inputRef = useRef<HTMLInputElement>(null);
     const [nameDraft, setNameDraft] = useState("");
-    const dialogTitleId = useId();
+    const titleId = useId();
 
-    const openNameEditor = () => {
+    const open = () => {
         setNameDraft(QUERY_PARAMS.value.name?.trim() || NAME.value);
         dialogRef.current?.showModal();
         inputRef.current?.focus();
         inputRef.current?.select();
     };
 
-    const saveName = (event: SubmitEvent) => {
+    const save = (event: SubmitEvent) => {
         event.preventDefault();
         navigateQs({ name: nameDraft.trim() || undefined });
         dialogRef.current?.close();
     };
 
+    return {
+        dialogRef,
+        inputRef,
+        nameDraft,
+        setNameDraft,
+        titleId,
+        open,
+        save,
+    };
+}
+
+function NameDialog({ editor }: { editor: ReturnType<typeof useNameEditor> }) {
+    const inputId = `${editor.titleId}-name`;
+
+    return (
+        <Dialog
+            class="TitleDialog"
+            dialogRef={editor.dialogRef}
+            labelledBy={editor.titleId}
+        >
+            <div>
+                <h2 id={editor.titleId}>{t("title.edit")}</h2>
+                <form onSubmit={editor.save}>
+                    <FormField
+                        id={inputId}
+                        label={t("menu.namePrompt")}
+                        layout="stacked"
+                        class="name-field"
+                    >
+                        <input
+                            id={inputId}
+                            ref={editor.inputRef}
+                            name="name"
+                            type="text"
+                            value={editor.nameDraft}
+                            onInput={(event) =>
+                                editor.setNameDraft(event.currentTarget.value)
+                            }
+                        />
+                    </FormField>
+                    <p class="name-hint text-rem-0-85">
+                        {t("title.emptyName")}
+                    </p>
+                    <div class="name-actions mt-5">
+                        <Button type="submit">{t("common.save")}</Button>
+                    </div>
+                </form>
+            </div>
+        </Dialog>
+    );
+}
+
+export function Title() {
+    const nameEditor = useNameEditor();
     const time = LATEST_OBSERVATION.value?.time;
     const temperature = LATEST_OBSERVATION.value?.temperature;
-
-    const temps = isNullish(temperature)
-        ? null
-        : {
-              1: temperature - 6.5 * 1,
-              2: temperature - 6.5 * 2,
-              3: temperature - 6.5 * 3,
-              4: temperature - 6.5 * 4,
-          };
 
     return (
         <>
@@ -58,7 +139,7 @@ export function Title() {
                             aria-label={t("title.edit")}
                             data-tooltip={t("title.edit")}
                             aria-haspopup="dialog"
-                            onClick={openNameEditor}
+                            onClick={nameEditor.open}
                         >
                             <Icon name="pen" size={12} />
                         </Button>
@@ -71,70 +152,12 @@ export function Title() {
                     </span>
                 </span>
                 <span class="title-temp text-em-0-65 mobile:text-rem-1-15 font-mono">
-                    {temps ? (
-                        <span>
-                            <span class="nowrap">
-                                {t(
-                                    "title.groundTemperature",
-                                    temperature?.toFixed(0) ?? "",
-                                )}
-                            </span>{" "}
-                            <span class="nowrap">
-                                {t(
-                                    "title.altitudeTemperature",
-                                    temps[4].toFixed(0),
-                                )}
-                            </span>
-                            <Help>
-                                <p>{t("title.temperatureHelp")}</p>
-                                <ul>
-                                    <li>1km {temps[1].toFixed(1)}°C</li>
-                                    <li>2km {temps[2].toFixed(1)}°C</li>
-                                    <li>3km {temps[3].toFixed(1)}°C</li>
-                                    <li>4km {temps[4].toFixed(1)}°C</li>
-                                </ul>
-                                <p>
-                                    <FromNow date={time} />
-                                </p>
-                            </Help>
-                        </span>
-                    ) : null}
+                    {isNullish(temperature) ? null : (
+                        <Temperatures ground={temperature} time={time} />
+                    )}
                 </span>
             </h1>
-            <Dialog
-                class="TitleDialog"
-                dialogRef={dialogRef}
-                labelledBy={dialogTitleId}
-            >
-                <div>
-                    <h2 id={dialogTitleId}>{t("title.edit")}</h2>
-                    <form onSubmit={saveName}>
-                        <FormField
-                            id={`${dialogTitleId}-name`}
-                            label={t("menu.namePrompt")}
-                            layout="stacked"
-                            class="name-field"
-                        >
-                            <input
-                                id={`${dialogTitleId}-name`}
-                                ref={inputRef}
-                                name="name"
-                                type="text"
-                                value={nameDraft}
-                                onInput={(event) =>
-                                    setNameDraft(event.currentTarget.value)
-                                }
-                            />
-                        </FormField>
-                        <p class="name-hint text-rem-0-85">
-                            {t("title.emptyName")}
-                        </p>
-                        <div class="name-actions mt-5">
-                            <Button type="submit">{t("common.save")}</Button>
-                        </div>
-                    </form>
-                </div>
-            </Dialog>
+            <NameDialog editor={nameEditor} />
         </>
     );
 }

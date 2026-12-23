@@ -66,7 +66,8 @@ async function setUniformFreefallWind(page: Page) {
             hourly[`windspeed_${level}hPa`] = [10];
             hourly[`winddirection_${level}hPa`] = [0];
         }
-        OM_DATA.value = { utc_offset_seconds: 0, hourly } as any;
+        const forecast: any = { utc_offset_seconds: 0, hourly };
+        OM_DATA.value = forecast;
     });
 }
 
@@ -246,8 +247,9 @@ function directionControl(page: Page, name: string) {
 
 async function clickDirection(page: Page, name: string) {
     const menu = directionMenu(page);
-    if (!(await menu.evaluate((element) => element.matches(":popover-open"))))
+    if (!(await menu.evaluate((element) => element.matches(":popover-open")))) {
         await directionTrigger(page).click();
+    }
     await expect(menu).toBeVisible();
     await directionControl(page, name).click();
 }
@@ -860,8 +862,9 @@ test("Open-Meteo refreshes cached winds with incompatible units", async ({
     page,
 }) => {
     const cached = openMeteoResponse();
-    for (const level of ["400", "500", "600", "700", "850", "925", "1000"])
+    for (const level of ["400", "500", "600", "700", "850", "925", "1000"]) {
         cached.hourly_units[`windspeed_${level}hPa`] = "km/h";
+    }
     await page.goto("/?no_redirect=1");
     await page.evaluate(async (cached) => {
         const { saveResponseCache } =
@@ -887,11 +890,10 @@ test("Open-Meteo refreshes cached winds with incompatible units", async ({
     const units = await page.evaluate(async () => {
         const { readResponseCache } =
             await import("/src/shared/responseCache.ts");
-        return (
-            (await readResponseCache(
-                "hyppykeli:response:v1:open-meteo:40.7,-74",
-            )) as any
-        ).data.hourly_units;
+        const entry: any = await readResponseCache(
+            "hyppykeli:response:v1:open-meteo:40.7,-74",
+        );
+        return entry.data.hourly_units;
     });
     expect(units.windspeed_600hPa).toBe("m/s");
 });
@@ -959,8 +961,9 @@ test("FMI takes priority over a configured Fintraffic station and supplies coord
     );
     let roadRequests = 0;
     page.on("request", (request) => {
-        if (request.url().startsWith("https://tie.digitraffic.fi/"))
+        if (request.url().startsWith("https://tie.digitraffic.fi/")) {
             roadRequests++;
+        }
     });
     await page.goto("/dz/?fmisid=101191&roadsid=5004");
 
@@ -1113,8 +1116,9 @@ test("Fintraffic station supplies observations and fallback coordinates", async 
         const flyTo = Map.prototype.flyTo;
         const fire = Map.prototype.fire;
         Map.prototype.fire = function (type, ...args) {
-            if (type === "moveend")
+            if (type === "moveend") {
                 window.stationNavigationEvents.push("moveend");
+            }
             return fire.call(this, type, ...args);
         };
         const openPopup = Marker.prototype.openPopup;
@@ -2410,7 +2414,8 @@ test("wind level selection supports clicks, keyboard and forecast refreshes", as
             hourly[`windspeed_${level}hPa`] = [Math.max(1, index - 1)];
             hourly[`winddirection_${level}hPa`] = [((index + 2) % 4) * 90];
         }
-        OM_DATA.value = { utc_offset_seconds: 0, hourly } as any;
+        const forecast: any = { utc_offset_seconds: 0, hourly };
+        OM_DATA.value = forecast;
     });
 
     const average = windIcon(page, "≈ 4000-1000 m");
@@ -2676,10 +2681,11 @@ test("jump run converts true airspeed using nearest-level exit wind and ground t
     );
     expect(result.cases[2].ground.north).toBeCloseTo(0);
     expect(result.cases[2].air.north).toBeCloseTo(10);
-    for (const velocity of result.cases)
+    for (const velocity of result.cases) {
         expect(Math.hypot(velocity.air.east, velocity.air.north)).toBeCloseTo(
             120 / 3.6,
         );
+    }
     expect(result.shear.ground.north).toBeCloseTo(120 / 3.6 - 20);
     expect(result.wrap.east).toBeCloseTo(10 * Math.sin((10 * Math.PI) / 180));
     expect(result.wrap.north).toBeCloseTo(-10 * Math.cos((10 * Math.PI) / 180));
@@ -2934,8 +2940,9 @@ test("jump-run positions react to forecast changes and recover from missing or i
     await page.evaluate(async () => {
         const { OM_DATA } = await import("/src/weather/state.ts");
         const data = structuredClone(OM_DATA.value);
-        for (const level of ["600", "700", "850", "925"])
+        for (const level of ["600", "700", "850", "925"]) {
             data.hourly[`windspeed_${level}hPa`] = [20];
+        }
         OM_DATA.value = data;
     });
     await expect(jumpers.nth(1)).not.toHaveAttribute("d", second);
@@ -3035,7 +3042,8 @@ test.describe("upper wind forecast timezones", () => {
                         (_, index) => 234 + index,
                     );
                 }
-                OM_DATA.value = { utc_offset_seconds: offset, hourly } as any;
+                const forecast: any = { utc_offset_seconds: offset, hourly };
+                OM_DATA.value = forecast;
             }, offset);
 
             const altitude = windIcon(page, "≈ 4000 m");
@@ -3107,8 +3115,11 @@ test("jump run redraws all jumpers and applies individual settings immediately",
     await expect(summary.locator(".opening-distance-summary")).toHaveCount(0);
     const place = async (x = 100, y = 160) => {
         await map.scrollIntoViewIfNeeded();
-        if (isMobile) await map.tap({ position: { x, y } });
-        else await map.click({ position: { x, y } });
+        if (isMobile) {
+            await map.tap({ position: { x, y } });
+        } else {
+            await map.click({ position: { x, y } });
+        }
         await page.getByRole("button", { name: "Avaus" }).click();
     };
     await place();
@@ -3185,11 +3196,13 @@ test("jump run redraws all jumpers and applies individual settings immediately",
         name: "Uloshyppykorkeus (m)",
     });
     await exit.fill("1200");
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 3; i++) {
         await expect(arrows.nth(i)).toHaveAttribute("d", beforeExit[i]);
+    }
     await exit.fill("3500");
-    for (let i = 0; i < 3; i++)
+    for (let i = 0; i < 3; i++) {
         await expect(arrows.nth(i)).not.toHaveAttribute("d", beforeExit[i]);
+    }
     const runPath = await run.getAttribute("d");
     const secondArrow = await arrows.nth(1).getAttribute("d");
     const speed = settings.getByRole("spinbutton", {
@@ -3325,7 +3338,9 @@ test("jump run redraws all jumpers and applies individual settings immediately",
             };
         });
     });
-    for (const value of distances) expect(value.distance).toBeCloseTo(1000, 3);
+    for (const value of distances) {
+        expect(value.distance).toBeCloseTo(1000, 3);
+    }
     expect(distances[0].lat).toBeGreaterThan(0);
     expect(distances[1].lon).toBeGreaterThan(0);
     expect(distances[2].lat).toBeLessThan(0);
@@ -3576,8 +3591,11 @@ test("turning into wind requires a valid selected wind and uses refreshed data",
             },
             { speed, direction },
         );
-        if (direction === 270) await expect(intoWind).toBeEnabled();
-        else await expect(intoWind).toBeDisabled();
+        if (direction === 270) {
+            await expect(intoWind).toBeEnabled();
+        } else {
+            await expect(intoWind).toBeDisabled();
+        }
     }
     await clickDirection(page, directionControls.intoWind);
     expect(
@@ -3730,8 +3748,17 @@ test("rotation preserves the current opening after settings, group, and wind edi
     await page.evaluate(async () => {
         const { OM_DATA } = await import("/src/weather/state.ts");
         const data = structuredClone(OM_DATA.value);
-        for (const level of ["400", "500", "600", "700", "850", "925", "1000"])
+        for (const level of [
+            "400",
+            "500",
+            "600",
+            "700",
+            "850",
+            "925",
+            "1000",
+        ]) {
             data.hourly[`windspeed_${level}hPa`] = [15];
+        }
         OM_DATA.value = data;
     });
     opening = await middleOpening(page);
@@ -3781,32 +3808,36 @@ for (const input of ["mouse", "touch"]) {
         const touch =
             input === "touch" ? await page.context().newCDPSession(page) : null;
         const start = async () => {
-            if (touch)
+            if (touch) {
                 await touch.send("Input.dispatchTouchEvent", {
                     type: "touchStart",
                     touchPoints: [{ x, y }],
                 });
-            else {
+            } else {
                 await page.mouse.move(x, y);
                 await page.mouse.down();
             }
         };
         const move = async (offset) => {
-            if (touch)
+            if (touch) {
                 await touch.send("Input.dispatchTouchEvent", {
                     type: "touchMove",
                     touchPoints: [{ x, y: y + offset }],
                 });
-            else await page.mouse.move(x, y + offset);
+            } else {
+                await page.mouse.move(x, y + offset);
+            }
             await page.evaluate(() => new Promise(requestAnimationFrame));
         };
         const release = async () => {
-            if (touch)
+            if (touch) {
                 await touch.send("Input.dispatchTouchEvent", {
                     type: "touchEnd",
                     touchPoints: [],
                 });
-            else await page.mouse.up();
+            } else {
+                await page.mouse.up();
+            }
         };
         await start();
         expect(direction()).toBe(45);
@@ -4054,8 +4085,9 @@ for (const [description, ground] of [
                 message
                     .text()
                     .includes("Automaattinen sijoitus ei ole saatavilla")
-            )
+            ) {
                 errors.push(message.text());
+            }
         });
         await map.click({ position: { x: 180, y: 200 } });
         await page.getByRole("button", { name: "Laskeutuminen" }).click();
@@ -4275,7 +4307,9 @@ test("double-tap zoom preserves the positioned jump run", async ({
                 type: "touchEnd",
                 touchPoints: [],
             });
-            if (tap === 0) await page.waitForTimeout(60);
+            if (tap === 0) {
+                await page.waitForTimeout(60);
+            }
         }
         await touch.detach();
     } else {
@@ -4312,7 +4346,9 @@ test("dragging sets jump run direction and clicking exits without moving the run
     await expect(page.locator(".map-errors")).toHaveCount(0);
     const errors = [];
     page.on("console", (message) => {
-        if (message.type() === "error") errors.push(message.text());
+        if (message.type() === "error") {
+            errors.push(message.text());
+        }
     });
     const map = page.locator(".dz-map");
     await map.scrollIntoViewIfNeeded();
@@ -4426,12 +4462,13 @@ test("full-window desktop toolbar controls automatic updates", async ({
     }
     await page.keyboard.press("Escape");
     await expect(checkbox).toHaveCount(0);
-    if (!isMobile)
+    if (!isMobile) {
         await expect(
             card
                 .locator(".card-heading")
                 .getByRole("checkbox", { name: "Päivitä automaattisesti" }),
         ).not.toBeChecked();
+    }
 });
 
 test("full-window cloud summary prefers METAR and falls back to current Open-Meteo layers", async ({
@@ -4558,7 +4595,9 @@ test("full-window map compass collapses and restores on desktop", async ({
     isMobile,
 }) => {
     // The compass needs a wide map with enough height for the wind selector.
-    if (!isMobile) await page.setViewportSize({ width: 1280, height: 900 });
+    if (!isMobile) {
+        await page.setViewportSize({ width: 1280, height: 900 });
+    }
     const card = page.locator("#dropzone-map");
     await expect(card.locator(".map-compass")).toHaveCount(0);
     await card
@@ -4637,8 +4676,9 @@ test("wheel zoom follows full-window mode and Escape exits direction mode first"
     const expectLeafletClasses = async () => {
         // Leaving direction mode must restore Leaflet's container classes,
         // including the ones temporarily removed while dragging is disabled.
-        for (const name of leafletClasses)
+        for (const name of leafletClasses) {
             await expect(map).toHaveClass(new RegExp(`\\b${name}\\b`));
+        }
     };
     const zoom = () => new URL(page.url()).searchParams.get("map_zoom");
     const wheel = () => map.dispatchEvent("wheel", { deltaY: -500 });
@@ -4705,8 +4745,11 @@ test("jump run direction follows touch dragging and stays on after release", asy
     await setUniformFreefallWind(page);
     const map = page.locator(".dz-map");
     await map.scrollIntoViewIfNeeded();
-    if (isMobile) await map.tap({ position: { x: 100, y: 160 } });
-    else await map.click({ position: { x: 100, y: 160 } });
+    if (isMobile) {
+        await map.tap({ position: { x: 100, y: 160 } });
+    } else {
+        await map.click({ position: { x: 100, y: 160 } });
+    }
     await page.getByRole("button", { name: "Avaus" }).click();
     const run = map.locator(".jump-run-line");
     const jumper = map.locator(".jump-run-jumper").first();
@@ -4769,7 +4812,6 @@ test("jump run direction follows touch dragging and stays on after release", asy
 
 test("map setup survives URL reload and shares in full-window mode", async ({
     page,
-    isMobile,
 }) => {
     await page.evaluate(() => {
         Object.defineProperty(navigator, "share", {
@@ -4804,7 +4846,9 @@ test("map setup survives URL reload and shares in full-window mode", async ({
         Array(7).fill("s180h800").join("_"),
     );
     for (const [key, value] of setup.searchParams) {
-        if (key.startsWith("map_")) expect(value).not.toMatch(/[{}\[\]"]/);
+        if (key.startsWith("map_")) {
+            expect(value).not.toMatch(/[{}[\]"]/);
+        }
     }
     expect(
         readMapQuery(Object.fromEntries(setup.searchParams), "map_jumpers"),
@@ -5173,7 +5217,8 @@ test("compact cloud forecast opens detailed FMI and Open-Meteo table", async ({
         hourly.cloud_cover_925hPa[2] = 0;
         hourly.geopotential_height_925hPa[1] = 20;
         hourly.geopotential_height_850hPa[2] = null;
-        OM_DATA.value = { utc_offset_seconds: 0, elevation: 68, hourly } as any;
+        const forecast: any = { utc_offset_seconds: 0, elevation: 68, hourly };
+        OM_DATA.value = forecast;
         const { formatClock } = await import("/src/shared/dates.ts");
         return formatClock(firstHour);
     });
@@ -5417,11 +5462,13 @@ for (const [axis, wind, speed, expected] of [
             readMapQuery(Object.fromEntries(params), "map_run_settings")
                 .direction,
         ).toBe(expected);
-        if (speed > 0) await expectAutomaticOpeningsUpwind(page);
-        else
+        if (speed > 0) {
+            await expectAutomaticOpeningsUpwind(page);
+        } else {
             expect(
                 await openingDistance(page, { lat: 62.4, lng: 25.6 }),
             ).toBeLessThan(1);
+        }
         // A saved placement survives reload, even before fresh winds arrive.
         const start = mapQuerySnapshot(params, "map_run_start");
         await page.reload();
@@ -5485,11 +5532,13 @@ for (const [axis, wind, speed, expected] of [
                 "map_run_settings",
             ).direction,
         ).toBe(expected);
-        if (speed > 0) await expectAutomaticOpeningsUpwind(page);
-        else
+        if (speed > 0) {
+            await expectAutomaticOpeningsUpwind(page);
+        } else {
             expect(
                 await openingDistance(page, { lat: 62.4, lng: 25.6 }),
             ).toBeLessThan(1);
+        }
     });
 }
 
@@ -5580,8 +5629,9 @@ test("initial automatic positioning finishes fitting the flight paths", async ({
                     point.x >= bounds.width ||
                     point.y <= 0 ||
                     point.y >= bounds.height
-                )
+                ) {
                     return false;
+                }
             }
             return true;
         })
@@ -5735,7 +5785,9 @@ test("automatic positioning is disabled for an infeasible current direction and 
     await expect(page.locator(".jump-run-jumper")).toHaveCount(6);
     const errors = [];
     page.on("console", (message) => {
-        if (message.type() === "error") errors.push(message.text());
+        if (message.type() === "error") {
+            errors.push(message.text());
+        }
     });
     await page
         .getByRole("button", { name: "Hyppylinjan asetukset", exact: true })
@@ -5805,10 +5857,11 @@ async function expectAutomaticOpeningsUpwind(page, targetLat = 62.4) {
             );
         });
     });
-    for (const [lat] of openings)
+    for (const [lat] of openings) {
         expect(
             (((lat - targetLat) * Math.PI) / 180) * 6371000,
         ).toBeGreaterThanOrEqual(50);
+    }
 }
 
 for (const [description, ground] of [
@@ -5854,8 +5907,12 @@ test("reload shows cached weather before refresh and retains it through failures
     let gust = 7;
     let upperWind = 12;
     await page.route("https://api.open-meteo.com/**", async (route) => {
-        if (mode === "blocked") await blocked;
-        if (mode === "failed") return route.fulfill({ status: 503 });
+        if (mode === "blocked") {
+            await blocked;
+        }
+        if (mode === "failed") {
+            return route.fulfill({ status: 503 });
+        }
         const data = openMeteoResponse();
         data.hourly.windspeed_600hPa = data.hourly.windspeed_600hPa.map(
             () => upperWind,
@@ -5863,8 +5920,12 @@ test("reload shows cached weather before refresh and retains it through failures
         return route.fulfill({ json: data });
     });
     await page.route("https://tie.digitraffic.fi/**", async (route) => {
-        if (mode === "blocked") await blocked;
-        if (mode === "failed") return route.fulfill({ status: 503 });
+        if (mode === "blocked") {
+            await blocked;
+        }
+        if (mode === "failed") {
+            return route.fulfill({ status: 503 });
+        }
         const now = await page.evaluate(() => new Date().toISOString());
         const url = new URL(route.request().url());
         if (url.pathname.endsWith("/history")) {
@@ -5930,7 +5991,9 @@ test("reload shows cached weather before refresh and retains it through failures
         const request = store.openCursor();
         request.onsuccess = () => {
             const cursor = request.result;
-            if (!cursor) return;
+            if (!cursor) {
+                return;
+            }
             const record = cursor.value;
             record.entry.fetchedAt -= 60 * 60_000;
             record.entry.lastAttemptAt -= 60 * 60_000;

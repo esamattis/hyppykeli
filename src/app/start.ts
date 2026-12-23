@@ -13,36 +13,46 @@ import { ANIMATIONS_RUNNING, holdAnimations } from "#app/state/animations.ts";
 
 let started = false;
 
-export function startApp() {
-    if (started) return;
-    started = true;
-    startLanguage();
-    startWakeLock();
-    startTheme();
+/** Mirror the shared animation gate to CSS and pause it in hidden tabs. */
+function startAnimationPlayback() {
     effect(() => {
         document.documentElement.style.setProperty(
             "--animation-play-state",
             ANIMATIONS_RUNNING.value ? "running" : "paused",
         );
     });
+
     let releaseHidden: (() => void) | undefined;
+
     const updateAnimationVisibility = () => {
-        if (document.hidden) releaseHidden ??= holdAnimations();
-        else {
+        if (document.hidden) {
+            releaseHidden ??= holdAnimations();
+        } else {
             releaseHidden?.();
             releaseHidden = undefined;
         }
     };
+
     document.addEventListener("visibilitychange", updateAnimationVisibility);
     updateAnimationVisibility();
+}
+
+function reportApiCacheErrors() {
     document.addEventListener("apicacheerror", (event) => {
-        if (!(event instanceof CustomEvent)) return;
+        if (!(event instanceof CustomEvent)) {
+            return;
+        }
+
         const { provider, error, cached } = event.detail;
+
         addError(
             t(cached ? "error.cachedFetch" : "error.apiFetch", provider, error),
         );
     });
-    startTooltips();
+}
+
+/** Forget the hovered chart point after a while or on a click elsewhere. */
+function startChartHoverReset() {
     let timer: ReturnType<typeof setTimeout>;
 
     HOVERED_OBSERVATION.subscribe(() => {
@@ -58,7 +68,10 @@ export function startApp() {
             HOVERED_OBSERVATION.value = undefined;
         }
     });
+}
 
+/** Update when the visitor returns to the page, and poll while it is open. */
+function startWeatherUpdates() {
     document.addEventListener("visibilitychange", () => {
         if (document.visibilityState === "visible") {
             updateWeatherData();
@@ -84,9 +97,10 @@ export function startApp() {
     }
 
     setTimeout(pollWeather, 5_000);
+}
 
-    let initial = true;
-
+/** Save the dropzone when the URL asks for it with the save parameter. */
+function startRequestedSave() {
     effect(() => {
         if (!QUERY_PARAMS.value.save) {
             return;
@@ -106,10 +120,33 @@ export function startApp() {
         } catch (error) {
             addError(t("error.saveDropzone", String(error)));
         }
+
         navigateQs({ save: undefined }, { replace: true });
     });
+}
 
-    // Refresh weather when its query settings change; map edits only update the URL.
+function findFragmentTarget(fragment: string) {
+    try {
+        return document.querySelector(fragment);
+    } catch {
+        // The fragment of a URL does not have to be a valid selector.
+        return null;
+    }
+}
+
+function scrollToFragment() {
+    const fragment = location.hash;
+    if (!fragment) {
+        return;
+    }
+
+    findFragmentTarget(fragment)?.scrollIntoView();
+}
+
+/** Refresh weather when its query settings change; map edits only update the URL. */
+function startWeatherRefresh() {
+    let initial = true;
+
     computed(weatherSettingsKey).subscribe(() => {
         updateWeatherData().then(() => {
             if (!initial) {
@@ -120,31 +157,21 @@ export function startApp() {
 
             // Scroll to url fragment after the initial data is loaded
             // since anchor positions change after the data load
-            const fragment = location.hash;
-            if (!fragment) {
-                return;
-            }
-
-            let element;
-
-            try {
-                element = document.querySelector(fragment);
-            } catch (error) {}
-
-            if (element) {
-                element.scrollIntoView();
-            }
+            scrollToFragment();
         });
     });
+}
 
+function startDocumentTitle() {
     effect(() => {
         document.title =
             NAME.value === "Hyppykeli"
                 ? "Hyppykeli"
                 : NAME.value + " – Hyppykeli";
     });
+}
 
-    // Close menu when clicking outside of it
+function startMenuDismissal() {
     document.addEventListener("click", (e) => {
         if (!MENU_OPEN.value) {
             return;
@@ -159,10 +186,36 @@ export function startApp() {
 
         MENU_OPEN.value = false;
     });
+}
 
+function startHistoryNavigation() {
     window.addEventListener("popstate", () => {
         QUERY_PARAMS.value = Object.fromEntries(
             new URLSearchParams(location.search),
         );
     });
+}
+
+/** Start the listeners and polling of the weather page. */
+export function startApp() {
+    if (started) {
+        return;
+    }
+
+    started = true;
+
+    // The order is the order the listeners and effects are registered in.
+    startLanguage();
+    startWakeLock();
+    startTheme();
+    startAnimationPlayback();
+    reportApiCacheErrors();
+    startTooltips();
+    startChartHoverReset();
+    startWeatherUpdates();
+    startRequestedSave();
+    startWeatherRefresh();
+    startDocumentTitle();
+    startMenuDismissal();
+    startHistoryNavigation();
 }

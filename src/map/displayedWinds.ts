@@ -28,38 +28,51 @@ export function getDisplayedWinds(
             ),
         ].map((wind) => wind.height),
     );
+
     const hasGroundObservation =
         ground?.speed != null &&
         Number.isFinite(ground.speed) &&
         ground.speed >= 0;
+
     const hasZeroForecastWind = freefallWinds.some(
         (wind) => usedHeights.has(wind.height) && wind.label === "≈ 0 m",
     );
-    return winds.filter(
-        (wind) =>
-            wind.id === "average" ||
-            (wind.id === "ground"
-                ? usedHeights.has(0) &&
-                  (hasGroundObservation || !hasZeroForecastWind)
-                : freefallWinds.some(
-                      (level) =>
-                          level === wind &&
-                          usedHeights.has(level.height) &&
-                          // Prefer observations for the displayed 0 m level.
-                          (!hasGroundObservation || wind.label !== "≈ 0 m"),
-                  )),
-    );
+
+    const isShown = (wind: (typeof winds)[number]) => {
+        if (wind.id === "average") {
+            return true;
+        }
+
+        if (wind.id === "ground") {
+            return (
+                usedHeights.has(0) &&
+                (hasGroundObservation || !hasZeroForecastWind)
+            );
+        }
+
+        // Prefer observations for the displayed 0 m level.
+        const replacedByObservation =
+            hasGroundObservation && wind.label === "≈ 0 m";
+
+        return freefallWinds.some(
+            (level) =>
+                level === wind &&
+                usedHeights.has(level.height) &&
+                !replacedByObservation,
+        );
+    };
+
+    return winds.filter(isShown);
 }
 
 /** Direction in degrees below 360, or null when the wind cannot be aimed at. */
 export function getAimableDirection({ speed, direction }: MapWindLevel) {
-    return speed !== null &&
-        isFiniteNumber(speed) &&
-        speed > 0 &&
+    const isBlowing = speed !== null && isFiniteNumber(speed) && speed > 0;
+    const hasBearing =
         direction !== null &&
         isFiniteNumber(direction) &&
         direction >= 0 &&
-        direction <= 360
-        ? direction % 360
-        : null;
+        direction <= 360;
+
+    return isBlowing && hasBearing ? direction % 360 : null;
 }

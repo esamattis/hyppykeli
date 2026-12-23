@@ -9,7 +9,7 @@ interface CloudTypeDetails {
 }
 
 export function cloudTypes() {
-    return {
+    const types: Record<string, CloudTypeDetails> = {
         NCD: {
             label: t("cloud.none"),
             icon: "cloudClear",
@@ -52,5 +52,7 @@ export function cloudTypes() {
             coverage: t("cloud.skyObscured"),
             explanation: t("cloud.verticalVisibilityDescription"),
         },
-    } as Record<string, CloudTypeDetails>;
+    };
+
+    return types;
 }

@@ -2,14 +2,11 @@ import "./DropdownMenu.css";
 import { Button } from "#app/shared/Button.tsx";
 import { ToolbarButton } from "#app/shared/ToolbarButton.tsx";
 import { Icon } from "#app/shared/icons.tsx";
-import {
-    useEffect,
-    useId,
-    useLayoutEffect,
-    useRef,
-    useState,
-} from "preact/hooks";
-import type { ComponentChildren, RefObject } from "preact";
+import { useMenuPosition } from "#app/shared/dropdownPosition.ts";
+import { handleMenuKey } from "#app/shared/menuKeyboard.ts";
+import { useEscapeToHide } from "#app/shared/useEscapeToHide.ts";
+import { useId, useRef, useState } from "preact/hooks";
+import type { ComponentChildren } from "preact";
 import type { IconProps } from "#app/shared/icons.tsx";
 
 interface DropdownMenuItem {
@@ -39,6 +36,55 @@ interface DropdownMenuProps {
     children?: ComponentChildren;
 }
 
+function DropdownItem({
+    item,
+    onClose,
+}: {
+    item: DropdownMenuItem;
+    onClose: () => void;
+}) {
+    const toggle = typeof item.pressed === "boolean";
+
+    return (
+        <Button
+            type="button"
+            class="dropdown-item text-rem-0-85 font-semibold py-2 px-2.5"
+            role={toggle ? "menuitemcheckbox" : "menuitem"}
+            aria-label={item.label}
+            aria-checked={toggle ? item.pressed : undefined}
+            disabled={item.disabled}
+            onClick={() => {
+                if (item.disabled) {
+                    return;
+                }
+
+                item.onSelect();
+                if (item.closeOnSelect !== false) {
+                    onClose();
+                }
+            }}
+        >
+            <Icon name={item.icon} size={item.size ?? 18} />
+            <span>{item.label}</span>
+        </Button>
+    );
+}
+
+/**
+ * Whether a click closes the menu because it hit a button among the supplied
+ * children. Menu items close it themselves.
+ */
+function isClosingClick(target: EventTarget | null) {
+    const button = target instanceof Element ? target.closest("button") : null;
+
+    return (
+        button instanceof HTMLButtonElement &&
+        !button.disabled &&
+        !button.classList.contains("dropdown-item") &&
+        button.dataset.closeOnSelect !== "false"
+    );
+}
+
 /**
  * Toolbar button that opens a menu downward. Items stay mounted so their
  * pressed and disabled state can be read while the menu is closed.
@@ -60,142 +106,53 @@ export function DropdownMenu({
     const [open, setOpen] = useState(false);
     const rootRef = useRef<HTMLDivElement>(null);
     const menuRef = useRef<HTMLDivElement>(null);
-    const escapeListener: RefObject<((event: KeyboardEvent) => void) | null> =
-        useRef(null);
+    const position = useMenuPosition(rootRef, menuRef, open);
+    const escape = useEscapeToHide(menuRef);
 
-    const position = () => {
-        const menu = menuRef.current;
-        const trigger = rootRef.current?.querySelector(
-            "button.dropdown-trigger",
-        );
-        if (!menu || !(trigger instanceof HTMLElement)) return;
-        if (!menu.matches(":popover-open")) return;
-        const margin = 8;
-        const triggerRect = trigger.getBoundingClientRect();
-        const menuRect = menu.getBoundingClientRect();
-        const spaceBelow = window.innerHeight - triggerRect.bottom - margin;
-        const spaceAbove = triggerRect.top - margin;
-        let top =
-            menuRect.height <= spaceBelow || spaceBelow >= spaceAbove
-                ? triggerRect.bottom + 4
-                : triggerRect.top - 4 - menuRect.height;
-        const bottomOverflow =
-            top + menuRect.height - (window.innerHeight - margin);
-        if (bottomOverflow > 0) top = Math.max(margin, top - bottomOverflow);
-        menu.style.margin = "0";
-        menu.style.right = "auto";
-        menu.style.bottom = "auto";
-        menu.style.top = `${Math.max(margin, top)}px`;
-        menu.style.left = `${triggerRect.left}px`;
-        const placed = menu.getBoundingClientRect();
-        const overflow = placed.right - (window.innerWidth - margin);
-        if (overflow > 0)
-            menu.style.left = `${Math.max(margin, placed.left - overflow)}px`;
+    const closeMenu = () => {
+        menuRef.current?.hidePopover();
     };
 
-    const enabledItems = () =>
-        [
-            ...(menuRef.current?.querySelectorAll("button:not(:disabled)") ??
-                []),
-        ].filter((element) => element instanceof HTMLButtonElement);
-
-    useLayoutEffect(() => {
-        if (open) position();
-    }, [open]);
-
-    useEffect(() => {
-        if (!open) return;
-        const reposition = () => position();
-        window.addEventListener("scroll", reposition, true);
-        window.addEventListener("resize", reposition);
-        return () => {
-            window.removeEventListener("scroll", reposition, true);
-            window.removeEventListener("resize", reposition);
-        };
-    }, [open]);
-
-    useEffect(
-        () => () => {
-            if (!escapeListener.current) return;
-            document.removeEventListener(
-                "keydown",
-                escapeListener.current,
-                true,
-            );
-            escapeListener.current = null;
-        },
-        [],
-    );
-
     const onBeforeToggle = (event: Event) => {
-        if (!(event instanceof ToggleEvent) || event.newState !== "open")
+        if (!(event instanceof ToggleEvent) || event.newState !== "open") {
             return;
+        }
+
         // The menu is measurable after opening. Position it before the first
         // paint rather than waiting for the asynchronously dispatched toggle.
         requestAnimationFrame(position);
     };
 
     const onToggle = (event: Event) => {
-        if (!(event instanceof ToggleEvent)) return;
+        if (!(event instanceof ToggleEvent)) {
+            return;
+        }
+
         const next = event.newState === "open";
         setOpen(next);
-        if (escapeListener.current) {
-            document.removeEventListener(
-                "keydown",
-                escapeListener.current,
-                true,
-            );
-            escapeListener.current = null;
+        escape.stop();
+        if (!next) {
+            return;
         }
-        if (!next) return;
+
         position();
-        const stopEscape = (keyEvent: KeyboardEvent) => {
-            if (keyEvent.key !== "Escape") return;
-            if (!menuRef.current?.matches(":popover-open")) return;
-            // A modal dialog is the top layer and owns this Escape.
-            if (document.querySelector("dialog:modal")) return;
-            keyEvent.stopPropagation();
-            menuRef.current?.hidePopover();
-        };
-        escapeListener.current = stopEscape;
-        document.addEventListener("keydown", stopEscape, true);
+        escape.listen();
     };
 
     const onKeyDown = (event: KeyboardEvent) => {
-        const menu = menuRef.current;
-        if (!menu) return;
-        const menuOpen = menu.matches(":popover-open");
-        if (event.key !== "ArrowDown" && event.key !== "ArrowUp") {
-            if (!menuOpen || (event.key !== "Home" && event.key !== "End"))
-                return;
+        if (menuRef.current) {
+            handleMenuKey(menuRef.current, event);
         }
-        const choices = enabledItems();
-        if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !menuOpen)
-            menu.showPopover();
-        if (choices.length === 0) {
-            event.preventDefault();
-            return;
-        }
-        const index = choices.indexOf(
-            document.activeElement as HTMLButtonElement,
-        );
-        event.preventDefault();
-        const next =
-            event.key === "ArrowDown"
-                ? choices[(index + 1) % choices.length]
-                : event.key === "ArrowUp"
-                  ? choices[(index <= 0 ? choices.length : index) - 1]
-                  : event.key === "Home"
-                    ? choices[0]
-                    : choices[choices.length - 1];
-        next?.focus({ preventScroll: true });
     };
 
     const onFocusOut = (event: FocusEvent) => {
         const root = rootRef.current;
         const next = event.relatedTarget;
-        if (root && next instanceof Node && root.contains(next)) return;
-        menuRef.current?.hidePopover();
+        if (root && next instanceof Node && root.contains(next)) {
+            return;
+        }
+
+        closeMenu();
     };
 
     return (
@@ -243,42 +200,14 @@ export function DropdownMenu({
                 onBeforeToggle={onBeforeToggle}
                 onToggle={onToggle}
                 onClick={(event: MouseEvent) => {
-                    const button =
-                        event.target instanceof Element
-                            ? event.target.closest("button")
-                            : null;
-                    if (
-                        !(button instanceof HTMLButtonElement) ||
-                        button.disabled ||
-                        button.classList.contains("dropdown-item") ||
-                        button.dataset.closeOnSelect === "false"
-                    )
-                        return;
-                    menuRef.current?.hidePopover();
+                    if (isClosingClick(event.target)) {
+                        closeMenu();
+                    }
                 }}
             >
-                {items.map((item) => {
-                    const toggle = typeof item.pressed === "boolean";
-                    return (
-                        <Button
-                            type="button"
-                            class="dropdown-item text-rem-0-85 font-semibold py-2 px-2.5"
-                            role={toggle ? "menuitemcheckbox" : "menuitem"}
-                            aria-label={item.label}
-                            aria-checked={toggle ? item.pressed : undefined}
-                            disabled={item.disabled}
-                            onClick={() => {
-                                if (item.disabled) return;
-                                item.onSelect();
-                                if (item.closeOnSelect !== false)
-                                    menuRef.current?.hidePopover();
-                            }}
-                        >
-                            <Icon name={item.icon} size={item.size ?? 18} />
-                            <span>{item.label}</span>
-                        </Button>
-                    );
-                })}
+                {items.map((item) => (
+                    <DropdownItem item={item} onClose={closeMenu} />
+                ))}
                 {children}
             </div>
         </div>

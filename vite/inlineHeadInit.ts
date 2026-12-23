@@ -14,12 +14,16 @@ export function inlineHeadInit(): Plugin {
         transformIndexHtml: {
             order: "pre",
             async handler(html) {
-                if (!html.includes(PLACEHOLDER)) return;
+                if (!html.includes(PLACEHOLDER)) {
+                    return;
+                }
+
                 const { code } = await transformWithOxc(
                     await readFile(SOURCE, "utf8"),
                     SOURCE,
                     { sourcemap: false },
                 );
+
                 const script = await minify(SOURCE, code);
                 return html.replace(
                     PLACEHOLDER,

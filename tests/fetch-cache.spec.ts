@@ -12,11 +12,12 @@ async function openCacheHarness(page) {
     await page.goto("/cache-test");
     await page.evaluate(async () => {
         const { fetchCached } = await import("/src/shared/fetchCached.ts");
+        const { z } = await import("/tests/browser/zod.ts");
         window.responseCache = await import("/src/shared/responseCache.ts");
         window.cacheFetch = (policy, extra = {}) =>
             fetchCached("/cache-api", {
                 format: "json",
-                cache: { key: "test", ...policy },
+                cache: { key: "test", schema: z.unknown(), ...policy },
                 ...extra,
             });
     });
@@ -219,8 +220,9 @@ for (const warm of [false, true]) {
                         ? { error: "Previous failure", failureCount: 15 }
                         : {}),
                 };
-                if (warm)
+                if (warm) {
                     await window.responseCache.saveResponseCache(key, previous);
+                }
                 let failures = 0;
                 document.addEventListener("apicacheerror", () => failures++);
                 // Ignore cancellation in the transport to also exercise late results.
@@ -231,14 +233,16 @@ for (const warm of [false, true]) {
                 const first = window
                     .cacheFetch(policy, { signal: controller.signal })
                     .catch((error) => error.name);
-                while (responses.length < 1)
+                while (responses.length < 1) {
                     await new Promise((resolve) => setTimeout(resolve, 0));
+                }
                 controller.abort();
                 const restored =
                     (await window.responseCache.readResponseCache(key)) ?? null;
                 const second = window.cacheFetch(policy);
-                while (responses.length < 2)
+                while (responses.length < 2) {
                     await new Promise((resolve) => setTimeout(resolve, 0));
+                }
                 responses[0](new Response('{"value":99}'));
                 const cancelled = await first;
                 // The old request's cleanup must not remove the new pending request.
@@ -261,7 +265,9 @@ for (const warm of [false, true]) {
         if (warm) {
             expect(result.restored.data).toEqual({ value: 1 });
             expect(result.restored.failureCount).toBe(15);
-        } else expect(result.restored).toBeNull();
+        } else {
+            expect(result.restored).toBeNull();
+        }
         expect(result.cancelled).toBe("AbortError");
         expect(result.requests).toBe(2);
         expect(result.replacement.data).toEqual({ value: 2 });
@@ -311,11 +317,12 @@ for (const warm of [false, true]) {
                 (policy) => window.cacheFetch(policy, { cacheOnly: true }),
                 policy,
             );
-            if (warm)
+            if (warm) {
                 expect(hydrated).toMatchObject({
                     data: { value: 1 },
                     stale: true,
                 });
+            }
             await page.clock.runFor(interval - 1);
             await fetch();
             expect(requests).toBe(before);
@@ -508,8 +515,9 @@ test("cache limits evict least recently used responses and expire unused entries
             lastAttemptAt: Date.now(),
             measurementAt: null,
         };
-        for (let i = 0; i < 100; i++)
+        for (let i = 0; i < 100; i++) {
             await saveResponseCache(prefix + i, entry);
+        }
         return Boolean(await readResponseCache(prefix + "0"));
     }, prefix);
     expect(result).toBe(true);

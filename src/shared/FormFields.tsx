@@ -76,20 +76,30 @@ export function FormField({
                 {label}
             </label>
         );
+
+    // Compact fields and fields with help put the label on a row of its own.
+    function labelRow() {
+        if (layout !== "compact" && !help) {
+            return fieldLabel;
+        }
+
+        if (label == null) {
+            return null;
+        }
+
+        return (
+            <div class={`form-field-label ${labelClassName}`}>
+                {fieldLabel}
+                {help && <span class="FormField-end">{help}</span>}
+            </div>
+        );
+    }
+
     return (
         <div
             class={`FormField form-field ${layout}-field ${layout === "compact" ? "text-rem-0-7" : ""} ${className}`}
         >
-            {layout === "compact" || help ? (
-                label == null ? null : (
-                    <div class={`form-field-label ${labelClassName}`}>
-                        {fieldLabel}
-                        {help && <span class="FormField-end">{help}</span>}
-                    </div>
-                )
-            ) : (
-                fieldLabel
-            )}
+            {labelRow()}
             {children}
         </div>
     );
@@ -114,8 +124,10 @@ export function NumberInput({
             onInput={(event) => {
                 const input = event.currentTarget;
                 onDraftChange?.(input.value);
-                if (onValueChange && input.checkValidity())
+                if (onValueChange && input.checkValidity()) {
                     onValueChange(Number(input.value), input);
+                }
+
                 onInput?.(event);
             }}
         />
@@ -141,7 +153,10 @@ export function ClearableInput({
     const inputRef = useRef<HTMLInputElement>(null);
 
     function clear() {
-        if (inputRef.current) inputRef.current.value = "";
+        if (inputRef.current) {
+            inputRef.current.value = "";
+        }
+
         onClear();
         inputRef.current?.focus();
     }

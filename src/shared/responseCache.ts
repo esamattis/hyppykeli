@@ -26,21 +26,28 @@ const memory = new Map<string, StoredResponseCacheEntry>();
 let database: Promise<IDBDatabase> | undefined;
 let queue = Promise.resolve();
 let warned = false;
+
 function openDatabase() {
     return (database ??= new Promise((resolve, reject) => {
         const request = indexedDB.open(DATABASE, 1);
+
         request.onupgradeneeded = () => {
             request.result.createObjectStore(STORE, { keyPath: "key" });
         };
+
         request.onerror = () => reject(request.error);
+
         request.onblocked = () =>
             reject(new Error("API cache database blocked"));
+
         request.onsuccess = () => {
             const db = request.result;
+
             db.onversionchange = () => {
                 db.close();
                 database = undefined;
             };
+
             resolve(db);
         };
     }));
@@ -49,8 +56,10 @@ function openDatabase() {
 function completed(transaction: IDBTransaction) {
     return new Promise((resolve, reject) => {
         transaction.oncomplete = () => resolve(undefined);
+
         transaction.onabort = () =>
             reject(transaction.error ?? new Error("Cache transaction aborted"));
+
         transaction.onerror = () => reject(transaction.error);
     });
 }
@@ -66,13 +75,16 @@ function enqueue<T>(
     const result = queue.then(operation).catch((error) => {
         if (!warned) {
             warned = true;
+
             console.warn(
                 "[API cache] Storage unavailable; keeping an in-memory cache",
                 { error },
             );
         }
+
         return fallback();
     });
+
     queue = result.then(() => {});
     return result;
 }
@@ -87,11 +99,17 @@ function evictions(
             b.accessedAt - a.accessedAt ||
             Number(b.key === newestKey) - Number(a.key === newestKey),
     );
+
     let bytes = 0;
     let count = 0;
     return records.filter((record) => {
-        if (now - record.accessedAt >= MAX_IDLE_MS || record.bytes > MAX_BYTES)
+        if (
+            now - record.accessedAt >= MAX_IDLE_MS ||
+            record.bytes > MAX_BYTES
+        ) {
             return true;
+        }
+
         bytes += record.bytes;
         return ++count > MAX_ENTRIES || bytes > MAX_BYTES;
     });
@@ -102,18 +120,25 @@ export function readResponseCache(
 ): Promise<CachedResponseEntry<unknown> | undefined> {
     return enqueue(
         async () => {
-            if (memory.has(key)) return readMemory(key);
+            if (memory.has(key)) {
+                return readMemory(key);
+            }
+
             const db = await openDatabase();
             const transaction = db.transaction(STORE, "readwrite");
             const done = completed(transaction);
             const store = transaction.objectStore(STORE);
             const request = store.get(key);
             let entry: CachedResponseEntry<unknown> | undefined;
+
             request.onsuccess = () => {
-                const record = request.result as
-                    | StoredResponseCacheEntry
-                    | undefined;
-                if (!record) return;
+                const record: StoredResponseCacheEntry | undefined =
+                    request.result;
+
+                if (!record) {
+                    return;
+                }
+
                 const now = Date.now();
                 if (now - record.accessedAt >= MAX_IDLE_MS) {
                     store.delete(key);
@@ -122,6 +147,7 @@ export function readResponseCache(
                     store.put({ ...record, accessedAt: now });
                 }
             };
+
             await done;
             return entry;
         },
@@ -131,11 +157,15 @@ export function readResponseCache(
 
 function readMemory(key: string) {
     const record = memory.get(key);
-    if (!record) return;
+    if (!record) {
+        return;
+    }
+
     if (Date.now() - record.accessedAt >= MAX_IDLE_MS) {
         memory.delete(key);
         return;
     }
+
     record.accessedAt = Date.now();
     return structuredClone(record.entry);
 }
@@ -151,6 +181,7 @@ export function saveResponseCache(
         accessedAt: Date.now(),
         bytes: JSON.stringify(entry).length * 2,
     };
+
     return enqueue(
         async () => {
             const db = await openDatabase();
@@ -159,17 +190,25 @@ export function saveResponseCache(
             const store = transaction.objectStore(STORE);
             store.put(record);
             const request = store.getAll();
+
             request.onsuccess = () => {
-                for (const old of evictions(request.result, Date.now(), key))
+                for (const old of evictions(request.result, Date.now(), key)) {
                     store.delete(old.key);
+                }
             };
+
             await done;
             memory.delete(key);
         },
         () => {
             memory.set(key, record);
-            for (const old of evictions([...memory.values()], Date.now(), key))
+            for (const old of evictions(
+                [...memory.values()],
+                Date.now(),
+                key,
+            )) {
                 memory.delete(old.key);
+            }
         },
     );
 }

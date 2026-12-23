@@ -14,75 +14,99 @@ import { getOpenMeteoCloudProfile } from "#app/weather/providers/openMeteo.ts";
 import { METARS, OM_DATA } from "#app/weather/state.ts";
 import { useState } from "preact/hooks";
 
-export function MapCloudSummary() {
-    const [minimized, setMinimized] = useState(false);
+/** The latest METAR, or the Open-Meteo forecast when it says nothing on clouds. */
+function readCloudSource() {
     const metar = METARS.value?.at(-1);
-    const cavok = metar?.metar.includes("CAVOK");
-    const hasMetarClouds = Boolean(
-        metar &&
-        (metar.clouds.length ||
+    if (metar) {
+        const cavok = metar.metar.includes("CAVOK");
+
+        const reportsClouds =
+            metar.clouds.length > 0 ||
             cavok ||
             metar.cbWithoutLayer ||
-            metar.phenomena.length),
+            metar.phenomena.length > 0;
+
+        if (reportsClouds) {
+            return {
+                name: "METAR",
+                report: metar.metar,
+                time: metar.time,
+                phenomenon: metar.phenomena[0],
+                layers: <CompactMetarClouds metar={metar} focusable={false} />,
+            };
+        }
+    }
+
+    const profile = getOpenMeteoCloudProfile(
+        OM_DATA.value,
+        DROPZONE_ELEVATION.value,
     );
-    const profile = hasMetarClouds
-        ? null
-        : getOpenMeteoCloudProfile(OM_DATA.value, DROPZONE_ELEVATION.value);
-    if (!hasMetarClouds && !profile) return null;
-    const time = hasMetarClouds ? metar?.time : profile?.time;
+
+    if (!profile) {
+        return null;
+    }
+
+    return {
+        name: "Open-Meteo",
+        report: undefined,
+        time: profile.time,
+        phenomenon: undefined,
+        layers: (
+            <CompactOpenMeteoCloudLayers
+                layers={profile.layers}
+                focusable={false}
+            />
+        ),
+    };
+}
+
+type CloudSource = NonNullable<ReturnType<typeof readCloudSource>>;
+
+function CloudDetails({ source }: { source: CloudSource }) {
+    const clock = source.time ? formatClock(source.time) : undefined;
+
+    return (
+        <>
+            <div class="map-cloud-source text-rem-0-65 mb-1">
+                <span data-tooltip={source.report}>{source.name}</span>
+                <span data-tooltip={clock}>
+                    <FromNow date={source.time} showClock={false} />
+                </span>
+            </div>
+            <div class="map-cloud-layers" aria-label={t("weather.clouds")}>
+                {source.layers}
+            </div>
+        </>
+    );
+}
+
+export function MapCloudSummary() {
+    const [minimized, setMinimized] = useState(false);
+    const source = readCloudSource();
+    if (!source) {
+        return null;
+    }
+
     const label = t(minimized ? "cloud.restore" : "cloud.minimize");
+    const sizeClass = minimized ? "minimized p-0" : "px-2 py-1.5";
+
+    const icon = source.phenomenon
+        ? metarPhenomenonIcons[source.phenomenon]
+        : "cloudOvercast";
 
     return (
         <Button
             type="button"
-            class={`MapCloudSummary map-cloud-summary text-rem-0-75 font-inherit ${minimized ? "minimized p-0" : "px-2 py-1.5"}`}
+            class={`MapCloudSummary map-cloud-summary text-rem-0-75 font-inherit ${sizeClass}`}
             aria-label={label}
             data-tooltip={label}
             aria-expanded={!minimized}
             onClick={() => setMinimized((value) => !value)}
         >
             {minimized ? (
-                <Icon
-                    name={
-                        metar?.phenomena[0]
-                            ? metarPhenomenonIcons[metar.phenomena[0]]
-                            : "cloudOvercast"
-                    }
-                    size={18}
-                />
+                <Icon name={icon} size={18} />
             ) : (
-                <>
-                    <div class="map-cloud-source text-rem-0-65 mb-1">
-                        <span
-                            data-tooltip={
-                                hasMetarClouds ? metar?.metar : undefined
-                            }
-                        >
-                            {hasMetarClouds ? "METAR" : "Open-Meteo"}
-                        </span>
-                        <span
-                            data-tooltip={time ? formatClock(time) : undefined}
-                        >
-                            <FromNow date={time} showClock={false} />
-                        </span>
-                    </div>
-                    <div
-                        class="map-cloud-layers"
-                        aria-label={t("weather.clouds")}
-                    >
-                        {hasMetarClouds && metar ? (
-                            <CompactMetarClouds
-                                metar={metar}
-                                focusable={false}
-                            />
-                        ) : (
-                            <CompactOpenMeteoCloudLayers
-                                layers={profile?.layers ?? []}
-                                focusable={false}
-                            />
-                        )}
-                    </div>
-                </>
+                <CloudDetails source={source} />
             )}
         </Button>
     );

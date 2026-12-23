@@ -1,4 +1,4 @@
-import { getCanopyDrift, getCanopyReach } from "#app/map/canopy.ts";
+import { getCanopyReach, getReachArea } from "#app/map/canopy.ts";
 import type {
     JumpRunSettings,
     WindAtHeight,
@@ -29,20 +29,14 @@ export function getWingsuitReach(
             openingHeight -
             descentRateMps * WINGSUIT_EXIT_TURN_SECONDS,
     );
-    const radius = glideHeight * glideRatio;
-    if (
-        !Number.isFinite(glideRatio) ||
-        glideRatio <= 0 ||
-        !Number.isFinite(radius)
-    )
-        return null;
-    const drift = getCanopyDrift(
-        winds,
-        exitHeight,
+
+    return getReachArea(winds, {
+        fromHeight: exitHeight,
+        toHeight: openingHeight,
+        radius: glideHeight * glideRatio,
+        glideRatio,
         descentRateMps,
-        openingHeight,
-    )?.at(-1);
-    return drift ? { east: -drift.east, north: -drift.north, radius } : null;
+    });
 }
 
 /**
@@ -61,6 +55,7 @@ export function getWingsuitCanopyReach(
         settings.canopyGlideRatio,
         settings.canopyDescentRateMps,
     );
+
     const wingsuit = getWingsuitReach(
         winds,
         settings.exitHeight,
@@ -68,11 +63,15 @@ export function getWingsuitCanopyReach(
         settings.wingsuitGlideRatio,
         settings.wingsuitDescentRateMps,
     );
-    if (!canopy || !wingsuit) return null;
+    if (!canopy || !wingsuit) {
+        return null;
+    }
+
     const area = {
         east: canopy.east + wingsuit.east,
         north: canopy.north + wingsuit.north,
         radius: canopy.radius + wingsuit.radius,
     };
+
     return Object.values(area).every(Number.isFinite) ? area : null;
 }

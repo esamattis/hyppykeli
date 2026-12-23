@@ -57,10 +57,12 @@ test("current location opens a map popup before filling the coordinates", async 
     page,
 }) => {
     await page.addInitScript(() => {
-        navigator.geolocation.getCurrentPosition = (success) =>
-            success({
+        navigator.geolocation.getCurrentPosition = (success) => {
+            const position: any = {
                 coords: { latitude: 61.5, longitude: 24.25 },
-            } as GeolocationPosition);
+            };
+            success(position);
+        };
     });
     await page.goto("/?no_redirect");
 
@@ -252,10 +254,12 @@ test("name suggestions update with the selection and preserve an edited name", a
     page,
 }) => {
     await page.addInitScript(() => {
-        navigator.geolocation.getCurrentPosition = (success) =>
-            success({
+        navigator.geolocation.getCurrentPosition = (success) => {
+            const position: any = {
                 coords: { latitude: 61.5, longitude: 24.25 },
-            } as GeolocationPosition);
+            };
+            success(position);
+        };
     });
     let lookups = 0;
     await page.route(reverseUrl, (route) =>
@@ -322,10 +326,12 @@ test("an older name lookup cannot replace the newest selection", async ({
 }) => {
     await page.addInitScript(() => {
         let selection = 0;
-        navigator.geolocation.getCurrentPosition = (success) =>
-            success({
+        navigator.geolocation.getCurrentPosition = (success) => {
+            const position: any = {
                 coords: { latitude: 61.5 + selection++, longitude: 24.25 },
-            } as GeolocationPosition);
+            };
+            success(position);
+        };
     });
     let previousRequest;
     await page.route(reverseUrl, (route) => {
@@ -371,10 +377,12 @@ test("selected coordinates fetch elevation and preserve a manual height", async 
     page,
 }) => {
     await page.addInitScript(() => {
-        navigator.geolocation.getCurrentPosition = (success) =>
-            success({
+        navigator.geolocation.getCurrentPosition = (success) => {
+            const position: any = {
                 coords: { latitude: 60.9, longitude: 26.9 },
-            } as GeolocationPosition);
+            };
+            success(position);
+        };
     });
     let lookups = 0;
     await page.route(elevationUrl, (route) =>
@@ -416,10 +424,12 @@ test("elevation lookup accepts sea level and ignores unavailable results", async
     page,
 }) => {
     await page.addInitScript(() => {
-        navigator.geolocation.getCurrentPosition = (success) =>
-            success({
+        navigator.geolocation.getCurrentPosition = (success) => {
+            const position: any = {
                 coords: { latitude: 60.9, longitude: 26.9 },
-            } as GeolocationPosition);
+            };
+            success(position);
+        };
     });
     let lookups = 0;
     await page.route(elevationUrl, (route) =>
@@ -499,10 +509,12 @@ for (const [fmiLatitude, roadLatitude, selected] of [
         page,
     }) => {
         await page.addInitScript(() => {
-            navigator.geolocation.getCurrentPosition = (success) =>
-                success({
+            navigator.geolocation.getCurrentPosition = (success) => {
+                const position: any = {
                     coords: { latitude: 61.5, longitude: 24.25 },
-                } as GeolocationPosition);
+                };
+                success(position);
+            };
         });
         await page.route(fmiStationsUrl, (route) =>
             route.fulfill({
@@ -553,10 +565,11 @@ for (const [fmiLatitude, roadLatitude, selected] of [
             await expect(
                 form.locator(".station-summary:visible"),
             ).toContainText(/km/);
-        } else
+        } else {
             await expect(
                 form.getByText("Test FMI station", { exact: true }),
             ).toHaveCount(0);
+        }
         await form
             .getByRole("radio", { name: "Fintraffic", exact: true })
             .check();
@@ -568,10 +581,11 @@ for (const [fmiLatitude, roadLatitude, selected] of [
             await expect(
                 form.locator(".station-summary:visible"),
             ).toContainText(/km/);
-        } else
+        } else {
             await expect(
                 form.getByText("Test Road station", { exact: true }),
             ).toHaveCount(0);
+        }
         await form.getByRole("radio", { name: selected, exact: true }).check();
         await page.getByLabel("Nimi", { exact: true }).fill("Test DZ");
         await page.getByRole("button", { name: "Luo", exact: true }).click();
@@ -800,15 +814,17 @@ test("place search handles empty results and errors and can retry", async ({
         "https://nominatim.openstreetmap.org/search**",
         (route) => {
             requests++;
-            return requests === 1
-                ? route.fulfill({ json: [] })
-                : requests === 2
-                  ? route.fulfill({ status: 503, body: "Unavailable" })
-                  : route.fulfill({
-                        json: [
-                            { lat: "60.9", lon: "26.9", display_name: "Utti" },
-                        ],
-                    });
+            if (requests === 1) {
+                return route.fulfill({ json: [] });
+            }
+
+            if (requests === 2) {
+                return route.fulfill({ status: 503, body: "Unavailable" });
+            }
+
+            return route.fulfill({
+                json: [{ lat: "60.9", lon: "26.9", display_name: "Utti" }],
+            });
         },
     );
     await page.goto("/?no_redirect");

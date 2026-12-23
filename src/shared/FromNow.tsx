@@ -3,10 +3,14 @@ import { formatClock } from "#app/shared/dates.ts";
 import { useCallback, useEffect, useState } from "preact/hooks";
 
 /** Set value returned by the setter function to the state every second. */
-function useInterval<T extends any>(setter: () => T): T {
-    const [state, setState] = useState(setter() as T);
+function useInterval<T>(setter: () => T): T {
+    // setter() runs on every render on purpose, not as a lazy initializer: the
+    // signals it reads keep the component subscribed to them.
+    const [state, setState] = useState<T>(setter());
+
     useEffect(() => {
         setState(setter());
+
         const interval = setInterval(() => {
             setState(setter());
         }, 1000);

@@ -27,7 +27,11 @@ import {
     OM_DATA,
     weatherSourceLabel,
 } from "#app/weather/state.ts";
-import type { OpenMeteoCloudProfile } from "#app/weather/types.ts";
+import type {
+    MetarData,
+    OpenMeteoCloudProfile,
+    WeatherData,
+} from "#app/weather/types.ts";
 
 function OpenMeteoClouds({
     profile,
@@ -90,16 +94,98 @@ function OpenMeteoClouds({
     );
 }
 
-export function CloudSummary() {
-    const metar = METARS.value?.at(-1);
+/** The cloud base estimated from the latest temperature and dew point. */
+function CondensationReading({ latest }: { latest: WeatherData | undefined }) {
+    return whenAll([latest?.temperature, latest?.dewPoint], (temp, dew) => (
+        <div class="condensation condensation-reading text-rem-0-8">
+            <span>
+                {t("weather.condensationLevelShort")}{" "}
+                {formatCloudBase(getLiftedCondensationLevel(temp, dew), "m")}
+            </span>
+            <Help id="dewpoint" label={t("weather.condensationLevel")}>
+                <h3>{t("weather.condensationLevel")}</h3>
+                <p>
+                    {t("cloud.estimateHelp", temp.toFixed(1), dew.toFixed(1))}
+                    <FromNow date={latest?.time} />
+                </p>
+                <p>{t("cloud.estimateCaveat")}</p>
+                <DataSource sources={[weatherSourceLabel(latest?.source)]} />
+            </Help>
+        </div>
+    ));
+}
+
+function ObservedClouds({ metar }: { metar: MetarData }) {
+    return (
+        <>
+            <div class="cloud-observation-header">
+                <h3 class="cloud-observation-heading text-rem-0-75 font-medium m-0">
+                    {t("cloud.observedLayers")}
+                </h3>
+                <div class="cloud-source-help">
+                    <DataSource sources={["METAR"]} />
+                    <MetarHelp report={metar.metar} />
+                </div>
+            </div>
+            <div class="cloud-list cloud-layers compact-cloud-layers font-heading p-0 my-3">
+                <CompactMetarClouds metar={metar} />
+            </div>
+            <div class="cloud-observation-footer text-rem-0-75 mt-3">
+                <div class="summary-time text-inherit">
+                    <FromNow date={metar.time} />
+                </div>
+            </div>
+        </>
+    );
+}
+
+function CloudForecast({ forecasts }: { forecasts: WeatherData[] }) {
+    return (
+        <section
+            class="cloud-forecast mt-4 pt-4"
+            aria-label={t("cloud.forecast")}
+        >
+            <div class="forecast-heading mb-3">
+                <h3 class="cloud-observation-heading text-rem-0-75 font-medium">
+                    {t("cloud.forecast24h")}
+                </h3>
+                <TableDialog
+                    id="cloud-forecast-table"
+                    title={t("cloud.forecastTable")}
+                    onOpen={() => {
+                        void loadDetailedCloudForecast();
+                    }}
+                >
+                    <CloudForecastTable forecasts={forecasts} />
+                </TableDialog>
+            </div>
+            <CloudForecastTable
+                forecasts={forecasts.slice(0, 24)}
+                summary={true}
+            />
+        </section>
+    );
+}
+
+/** The model profile without the levels that have no clouds. */
+function getModelledClouds() {
     const profile = getOpenMeteoCloudProfile(
         OM_DATA.value,
         DROPZONE_ELEVATION.value,
     );
-    const modelLayers =
-        profile?.layers.filter((layer) => layer.cover > 0) ?? [];
+    if (!profile) {
+        return null;
+    }
+
+    const layers = profile.layers.filter((layer) => layer.cover > 0);
+    return { ...profile, layers };
+}
+
+export function CloudSummary() {
+    const metar = METARS.value?.at(-1);
+    const modelledClouds = getModelledClouds();
     const latest = LATEST_OBSERVATION.value;
-    const time = metar?.time ?? latest?.time;
+
     const forecasts =
         FORECAST_SOURCE.value === "FMI" ? HOURLY_CLOUD_FORECASTS.value : [];
 
@@ -107,94 +193,13 @@ export function CloudSummary() {
         <div class="CloudSummary cloud-summary">
             <div class="cloud-card-heading mb-4">
                 <h2 class="h2-with-icon">{t("weather.clouds")}</h2>
-                {whenAll(
-                    [latest?.temperature, latest?.dewPoint],
-                    (temp, dew) => (
-                        <div class="condensation condensation-reading text-rem-0-8">
-                            <span>
-                                {t("weather.condensationLevelShort")}{" "}
-                                {formatCloudBase(
-                                    getLiftedCondensationLevel(temp, dew),
-                                    "m",
-                                )}
-                            </span>
-                            <Help
-                                id="dewpoint"
-                                label={t("weather.condensationLevel")}
-                            >
-                                <h3>{t("weather.condensationLevel")}</h3>
-                                <p>
-                                    {t(
-                                        "cloud.estimateHelp",
-                                        temp.toFixed(1),
-                                        dew.toFixed(1),
-                                    )}
-                                    <FromNow date={latest?.time} />
-                                </p>
-                                <p>{t("cloud.estimateCaveat")}</p>
-                                <DataSource
-                                    sources={[
-                                        weatherSourceLabel(latest?.source),
-                                    ]}
-                                />
-                            </Help>
-                        </div>
-                    ),
-                )}
+                <CondensationReading latest={latest} />
             </div>
             <div>
-                {metar ? (
-                    <>
-                        <div class="cloud-observation-header">
-                            <h3 class="cloud-observation-heading text-rem-0-75 font-medium m-0">
-                                {t("cloud.observedLayers")}
-                            </h3>
-                            <div class="cloud-source-help">
-                                <DataSource sources={["METAR"]} />
-                                <MetarHelp report={metar.metar} />
-                            </div>
-                        </div>
-                        <div class="cloud-list cloud-layers compact-cloud-layers font-heading p-0 my-3">
-                            <CompactMetarClouds metar={metar} />
-                        </div>
-                        <div class="cloud-observation-footer text-rem-0-75 mt-3">
-                            <div class="summary-time text-inherit">
-                                <FromNow date={time} />
-                            </div>
-                        </div>
-                    </>
-                ) : null}
-                <OpenMeteoClouds
-                    profile={
-                        profile ? { ...profile, layers: modelLayers } : null
-                    }
-                />
+                {metar ? <ObservedClouds metar={metar} /> : null}
+                <OpenMeteoClouds profile={modelledClouds} />
             </div>
-            {forecasts.length ? (
-                <section
-                    class="cloud-forecast mt-4 pt-4"
-                    aria-label={t("cloud.forecast")}
-                >
-                    <div class="forecast-heading mb-3">
-                        <h3 class="cloud-observation-heading text-rem-0-75 font-medium">
-                            {t("cloud.forecast24h")}
-                        </h3>
-                        <TableDialog
-                            id="cloud-forecast-table"
-                            title={t("cloud.forecastTable")}
-                            onOpen={() => {
-                                void loadDetailedCloudForecast();
-                            }}
-                        >
-                            <CloudForecastTable forecasts={forecasts} />
-                        </TableDialog>
-                    </div>
-                    <CloudForecastTable
-                        forecasts={forecasts.slice(0, 24)}
-                        summary={true}
-                    />
-                </section>
-            ) : null}
+            {forecasts.length ? <CloudForecast forecasts={forecasts} /> : null}
         </div>
     );
 }

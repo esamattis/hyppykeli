@@ -31,14 +31,16 @@ test.beforeEach(async ({ page, baseURL }) => {
                 };
                 const setRadius = Circle.prototype.setRadius;
                 Circle.prototype.setRadius = function (radius) {
-                    if (this.options.className === "wingsuit-reach-area")
+                    if (this.options.className === "wingsuit-reach-area") {
                         window.wingsuitLayers.set(this, true);
+                    }
                     return setRadius.call(this, radius);
                 };
                 const setLatLngs = Polyline.prototype.setLatLngs;
                 Polyline.prototype.setLatLngs = function (points) {
-                    if (this.options.className === "parachute-drift-line")
+                    if (this.options.className === "parachute-drift-line") {
                         window.driftLayers.add(this);
+                    }
                     return setLatLngs.call(this, points);
                 };
             },

@@ -1,10 +1,8 @@
+import { toRadians } from "#app/shared/angles.ts";
+
 export interface GeographicPosition {
     lat: number;
     lng: number;
-}
-
-function toRadians(degrees: number) {
-    return degrees * (Math.PI / 180);
 }
 
 export function coordinateDistance(
@@ -12,19 +10,13 @@ export function coordinateDistance(
     coord2: [number, number] | string,
 ) {
     const R = 6371000; // Earth's radius in meters
+    const [latDegrees1, lonDegrees1] = toPair(coord1);
+    const [latDegrees2, lonDegrees2] = toPair(coord2);
 
-    if (typeof coord1 === "string") {
-        coord1 = coord1.split(",").map(Number) as [number, number];
-    }
-
-    if (typeof coord2 === "string") {
-        coord2 = coord2.split(",").map(Number) as [number, number];
-    }
-
-    const lat1 = toRadians(coord1[0]);
-    const lon1 = toRadians(coord1[1]);
-    const lat2 = toRadians(coord2[0]);
-    const lon2 = toRadians(coord2[1]);
+    const lat1 = toRadians(latDegrees1);
+    const lon1 = toRadians(lonDegrees1);
+    const lat2 = toRadians(latDegrees2);
+    const lon2 = toRadians(lonDegrees2);
 
     const dLat = lat2 - lat1;
     const dLon = lon2 - lon1;
@@ -41,6 +33,16 @@ export function coordinateDistance(
     return R * c; // Distance in meters
 }
 
+/** Accept a [latitude, longitude] pair or its "lat,lon" text. */
+function toPair(coordinate: [number, number] | string): [number, number] {
+    if (typeof coordinate !== "string") {
+        return coordinate;
+    }
+
+    const [lat = NaN, lng = NaN] = coordinate.split(",").map(Number);
+    return [lat, lng];
+}
+
 export const isValidPosition = (value: GeographicPosition | null) =>
     !!value &&
     Number.isFinite(value.lat) &&
@@ -53,7 +55,10 @@ export function parseCoordinates(
     latitude: string | undefined,
     longitude: string | undefined,
 ): GeographicPosition | null {
-    if (!latitude?.trim() || !longitude?.trim()) return null;
+    if (!latitude?.trim() || !longitude?.trim()) {
+        return null;
+    }
+
     const position = { lat: Number(latitude), lng: Number(longitude) };
     return isValidPosition(position) ? position : null;
 }

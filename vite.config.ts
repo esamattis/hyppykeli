@@ -6,6 +6,9 @@ import { prerenderLanding } from "./vite/prerenderLanding.ts";
 export default defineConfig({
     // Two real pages; unknown paths must not fall back to the landing page.
     appType: "mpa",
+    // Tests set their own directory, because Vite allows only one dev server per
+    // project and cache directory. Undefined means the default.
+    cacheDir: process.env.VITE_CACHE_DIR,
     // Hostname of the local reverse proxy in front of the dev server.
     server: { allowedHosts: ["hyppykeli.lab.esamatti.fi"] },
     plugins: [preact(), inlineHeadInit(), prerenderLanding()],

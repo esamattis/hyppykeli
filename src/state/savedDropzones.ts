@@ -1,15 +1,8 @@
 import { signal } from "@preact/signals";
 import { QUERY_PARAMS, type QueryParams } from "#app/state/query.ts";
+import { readStoredDropzones } from "#app/state/storedDropzones.ts";
 
-export const SAVED_DZs = signal<QueryParams[]>(
-    (() => {
-        try {
-            return JSON.parse(window.localStorage.getItem("saved_dzs") ?? "[]");
-        } catch {
-            return [];
-        }
-    })(),
-);
+export const SAVED_DZs = signal<QueryParams[]>(readStoredDropzones());
 
 export function saveCurrentDz(name: string | null | undefined) {
     name = name ?? undefined;

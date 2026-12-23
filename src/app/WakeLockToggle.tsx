@@ -15,10 +15,14 @@ interface WakeLockToggleProps {
 }
 
 export function WakeLockToggle({ compact = false }: WakeLockToggleProps) {
-    if (!supportsWakeLock()) return null;
+    if (!supportsWakeLock()) {
+        return null;
+    }
+
     const label = WAKE_LOCK_FAILED.value
         ? t("wakeLock.error")
         : t(WAKE_LOCK_ACTIVE.value ? "wakeLock.disable" : "wakeLock.enable");
+
     return (
         <Button
             aria-label={label}

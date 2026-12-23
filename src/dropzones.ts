@@ -228,6 +228,7 @@ export function dropzoneHref(dropzone: LandingDropzone) {
     const params = new URLSearchParams(
         Object.entries(dropzone.qs).map(([key, value]) => [key, String(value)]),
     );
+
     return `/dz/?${params.toString()}`;
 }
 

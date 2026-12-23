@@ -4,6 +4,65 @@ export function windBarbKnots(speed: number | null) {
         : null;
 }
 
+function UnknownWindBarb() {
+    return (
+        <svg width="32" height="36" viewBox="0 0 64 64" aria-hidden="true">
+            <text
+                x="32"
+                y="40"
+                text-anchor="middle"
+                fill="currentColor"
+                class="text-px-28"
+            >
+                ?
+            </text>
+        </svg>
+    );
+}
+
+// Lean the marks beyond the shortened shaft tip.
+const SHAFT_TIP = 18;
+
+/** Standard wind barbs use knots: a flag is 50, a full barb 10, a half barb 5. */
+function createBarbMarks(knots: number) {
+    const flags = Math.floor(knots / 50);
+    const fullBarbs = Math.floor((knots % 50) / 10);
+    const halfBarb = knots % 10 >= 5;
+    const slots = Math.max(1, flags * 2 + fullBarbs + Number(halfBarb));
+    const spacing = Math.min(5, (38 - SHAFT_TIP) / slots);
+
+    let offset = 0;
+    const marks = [];
+    for (let index = 0; index < flags; index++) {
+        const y = SHAFT_TIP + offset;
+
+        marks.push(
+            <path
+                d={`M 32 ${y} L 47 ${y - 5} L 32 ${y + spacing * 2} Z`}
+                fill="currentColor"
+            />,
+        );
+
+        offset += spacing * 2;
+    }
+
+    for (let index = 0; index < fullBarbs; index++) {
+        const y = SHAFT_TIP + offset;
+        marks.push(<path d={`M 32 ${y} L 47 ${y - 5}`} />);
+        offset += spacing;
+    }
+
+    if (halfBarb) {
+        // A lone half barb is inset so that it cannot be read as a full one.
+        const loneHalfBarb = fullBarbs === 0 && flags === 0;
+        const y = SHAFT_TIP + offset + (loneHalfBarb ? spacing : 0);
+
+        marks.push(<path d={`M 32 ${y} L 40 ${y - 2.5}`} />);
+    }
+
+    return marks;
+}
+
 export function WindBarb({
     speed,
     direction,
@@ -12,55 +71,12 @@ export function WindBarb({
     direction: number | null;
 }) {
     const knots = windBarbKnots(speed);
-    const validSpeed = knots !== null;
     const validDirection = direction !== null && Number.isFinite(direction);
-    if (!validSpeed || (speed !== 0 && !validDirection))
-        return (
-            <svg width="32" height="36" viewBox="0 0 64 64" aria-hidden="true">
-                <text
-                    x="32"
-                    y="40"
-                    text-anchor="middle"
-                    fill="currentColor"
-                    class="text-px-28"
-                >
-                    ?
-                </text>
-            </svg>
-        );
+    const calm = speed === 0;
+    if (knots === null || (!calm && !validDirection)) {
+        return <UnknownWindBarb />;
+    }
 
-    // Standard wind barbs use knots: a flag is 50, a full barb 10, a half barb 5.
-    const flags = Math.floor((knots ?? 0) / 50);
-    const fullBarbs = Math.floor(((knots ?? 0) % 50) / 10);
-    const halfBarb = (knots ?? 0) % 10 >= 5;
-    // Lean the marks beyond the shortened shaft tip.
-    const shaftTip = 18;
-    const spacing = Math.min(
-        5,
-        (38 - shaftTip) / Math.max(1, flags * 2 + fullBarbs + Number(halfBarb)),
-    );
-    let offset = 0;
-    const marks = [];
-    for (let index = 0; index < flags; index++) {
-        const y = shaftTip + offset;
-        marks.push(
-            <path
-                d={`M 32 ${y} L 47 ${y - 5} L 32 ${y + spacing * 2} Z`}
-                fill="currentColor"
-            />,
-        );
-        offset += spacing * 2;
-    }
-    for (let index = 0; index < fullBarbs; index++) {
-        const y = shaftTip + offset;
-        marks.push(<path d={`M 32 ${y} L 47 ${y - 5}`} />);
-        offset += spacing;
-    }
-    if (halfBarb) {
-        const y =
-            shaftTip + offset + (fullBarbs === 0 && flags === 0 ? spacing : 0);
-        marks.push(<path d={`M 32 ${y} L 40 ${y - 2.5}`} />);
-    }
     return (
         <svg
             width="32"
@@ -74,11 +90,11 @@ export function WindBarb({
             stroke-linejoin="round"
         >
             <g transform={`rotate(${direction ?? 0} 32 32)`}>
-                <circle cx="32" cy={speed === 0 ? 32 : 50} r="5" />
-                {speed === 0 ? null : (
+                <circle cx="32" cy={calm ? 32 : 50} r="5" />
+                {calm ? null : (
                     <>
-                        <path d={`M 32 45 L 32 ${shaftTip}`} />
-                        {marks}
+                        <path d={`M 32 45 L 32 ${SHAFT_TIP}`} />
+                        {createBarbMarks(knots)}
                     </>
                 )}
             </g>

@@ -12,6 +12,51 @@ import type {
 } from "#app/weather/types.ts";
 import type { IconProps } from "#app/shared/icons.tsx";
 
+/** The cloud part of a METAR: CAVOK, layers or a clear sky symbol. */
+function CompactMetarSky({
+    metar,
+    focusable,
+}: {
+    metar: MetarData;
+    focusable: boolean;
+}) {
+    const cavok = !metar.clouds.length && metar.metar.includes("CAVOK");
+    if (cavok) {
+        return <CompactCavok focusable={focusable} />;
+    }
+
+    const clouds = metar.clouds.filter(
+        (cloud) => !["NCD", "NSC", "SKC", "CLR"].includes(cloud.amount),
+    );
+
+    const hasWeather = Boolean(
+        clouds.length || metar.phenomena.length || metar.cbWithoutLayer,
+    );
+    if (hasWeather) {
+        return <CompactCloudLayers clouds={clouds} focusable={focusable} />;
+    }
+
+    const noSignificantClouds = metar.clouds.some(
+        (cloud) => cloud.amount === "NSC",
+    );
+
+    const label = t(noSignificantClouds ? "cloud.noSignificant" : "cloud.none");
+
+    return (
+        <div
+            class="CompactMetarClouds cloud-clear map-cloud-layer"
+            tabindex={focusable ? 0 : undefined}
+            data-tooltip={label}
+        >
+            <Icon
+                name={noSignificantClouds ? "cloudNsc" : "cloudClear"}
+                size={20}
+                label={label}
+            />
+        </div>
+    );
+}
+
 export function CompactMetarClouds({
     metar,
     focusable = true,
@@ -19,37 +64,9 @@ export function CompactMetarClouds({
     metar: MetarData;
     focusable?: boolean;
 }) {
-    const clouds = metar.clouds.filter(
-        (cloud) => !["NCD", "NSC", "SKC", "CLR"].includes(cloud.amount),
-    );
-    const hasWeather = Boolean(
-        clouds.length || metar.phenomena.length || metar.cbWithoutLayer,
-    );
-    const cavok = !metar.clouds.length && metar.metar.includes("CAVOK");
-    const noSignificantClouds = metar.clouds.some(
-        (cloud) => cloud.amount === "NSC",
-    );
-    const label = t(noSignificantClouds ? "cloud.noSignificant" : "cloud.none");
-
     return (
         <>
-            {cavok ? (
-                <CompactCavok focusable={focusable} />
-            ) : hasWeather ? (
-                <CompactCloudLayers clouds={clouds} focusable={focusable} />
-            ) : (
-                <div
-                    class="CompactMetarClouds cloud-clear map-cloud-layer"
-                    tabindex={focusable ? 0 : undefined}
-                    data-tooltip={label}
-                >
-                    <Icon
-                        name={noSignificantClouds ? "cloudNsc" : "cloudClear"}
-                        size={20}
-                        label={label}
-                    />
-                </div>
-            )}
+            <CompactMetarSky metar={metar} focusable={focusable} />
             <CompactMetarWeather
                 phenomena={metar.phenomena}
                 focusable={focusable}
@@ -59,6 +76,11 @@ export function CompactMetarClouds({
             ) : null}
         </>
     );
+}
+
+/** Layers without a known base sort last. */
+function sortableBase({ base }: CloudLayer) {
+    return Number.isFinite(base) ? base : Infinity;
 }
 
 export function CompactCloudLayers({
@@ -71,11 +93,7 @@ export function CompactCloudLayers({
     return (
         <>
             {clouds
-                .toSorted(
-                    (a, b) =>
-                        (Number.isFinite(a.base) ? a.base : Infinity) -
-                        (Number.isFinite(b.base) ? b.base : Infinity),
-                )
+                .toSorted((a, b) => sortableBase(a) - sortableBase(b))
                 .map((cloud) => (
                     <CompactCloudLayer cloud={cloud} focusable={focusable} />
                 ))}
@@ -194,6 +212,18 @@ export function CompactCavok({ focusable = true }: { focusable?: boolean }) {
     );
 }
 
+function cloudTooltip(cloud: CloudLayer, label: string, hasBase: boolean) {
+    if (!hasBase) {
+        return label;
+    }
+
+    const baseLabel = t(
+        cloud.amount === "VV" ? "cloud.verticalVisibility" : "cloud.base",
+    );
+
+    return `${label} · ${baseLabel}: ${cloud.base} ${cloud.unit}`;
+}
+
 export function CompactCloudLayer({
     cloud,
     focusable = true,
@@ -202,26 +232,27 @@ export function CompactCloudLayer({
     focusable?: boolean;
 }) {
     const type = cloudTypes()[cloud.amount];
+
     const label =
         type?.label ??
         (cloud.cumulonimbus ? t("cloud.cumulonimbus") : cloud.amount);
+
     const hasBase =
         Number.isFinite(cloud.base) && !["NCD", "NSC"].includes(cloud.amount);
-    const tooltip = `${label}${hasBase ? ` · ${t(cloud.amount === "VV" ? "cloud.verticalVisibility" : "cloud.base")}: ${cloud.base} ${cloud.unit}` : ""}`;
+
+    const coverIcon = (
+        <Icon name={type?.icon ?? "cloudOvercast"} size={20} label={label} />
+    );
 
     return (
         <div
             class="CompactCloudLayer cloud-layer map-cloud-layer"
             tabindex={focusable ? 0 : undefined}
-            data-tooltip={tooltip}
+            data-tooltip={cloudTooltip(cloud, label, hasBase)}
         >
             {cloud.cumulonimbus ? (
                 <span class="cloud-storm-icon">
-                    <Icon
-                        name={type?.icon ?? "cloudOvercast"}
-                        size={20}
-                        label={label}
-                    />
+                    {coverIcon}
                     <Icon
                         name="lightning"
                         size={18}
@@ -230,11 +261,7 @@ export function CompactCloudLayer({
                     />
                 </span>
             ) : (
-                <Icon
-                    name={type?.icon ?? "cloudOvercast"}
-                    size={20}
-                    label={label}
-                />
+                coverIcon
             )}
             {hasBase ? (
                 <span class="map-cloud-height">

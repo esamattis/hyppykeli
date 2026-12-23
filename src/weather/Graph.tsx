@@ -17,6 +17,7 @@ import { effect } from "@preact/signals";
 import {
     CategoryScale,
     Chart,
+    Interaction,
     LineController,
     LineElement,
     LinearScale,
@@ -80,60 +81,74 @@ function getDefaultGraphOptions(
     };
 }
 
-function updateCharts(obs: Chart | null, fore: Chart | null) {
-    const theme = getTheme();
+type Theme = ReturnType<typeof getTheme>;
+
+/** Settings shared by every line in both charts. */
+const LINE_STYLE = {
+    spanGaps: true,
+    borderJoinStyle: "round",
+    pointRadius: 0,
+    borderWidth: 2,
+    pointHoverRadius: 10,
+} as const;
+
+const FORECAST_LINE_STYLE = {
+    ...LINE_STYLE,
+    cubicInterpolationMode: "monotone",
+    borderWidth: 5,
+} as const;
+
+/** Both charts share a y scale, so it covers observations and forecasts. */
+function getMaxY() {
     const maxWind = [...OBSERVATIONS.value, ...FORECASTS.value].reduce(
         (max, point) => Math.max(max, point.gust ?? 0, point.speed ?? 0),
         11,
     );
-    const yMax = Math.ceil(maxWind / 2) * 2;
-    for (const chart of [obs, fore]) {
-        if (chart) {
-            chart.options.color = theme.muted;
-            chart.options.borderColor = theme.border;
-            chart.options.plugins = {
-                legend: { display: false },
-                tooltip: {
-                    backgroundColor: theme.text,
-                    titleColor: theme.surface,
-                    bodyColor: theme.surface,
-                    footerColor: theme.surface,
-                    multiKeyBackground: theme.surface,
-                },
-            };
-            chart.options.scales = {
-                x: {
-                    ticks: {
-                        minRotation: 0,
-                        maxRotation: 0,
-                        color: theme.muted,
-                    },
-                    grid: { color: theme.border },
-                    border: { color: theme.border },
-                    // Reserve one row even when a provider has no time labels.
-                    afterFit: (scale) => {
-                        scale.height = theme.fontSize * 2.5;
-                    },
-                },
-                y: {
-                    min: 0,
-                    max: yMax,
-                    ticks: { stepSize: 2, color: theme.muted },
-                    grid: { color: theme.border },
-                    border: { color: theme.border },
-                },
-            };
-        }
-    }
-    const shared = {
-        spanGaps: true,
-        borderJoinStyle: "round",
-        pointRadius: 0,
-        borderWidth: 2,
-        pointHoverRadius: 10,
+
+    return Math.ceil(maxWind / 2) * 2;
+}
+
+function applyChartTheme(chart: Chart, theme: Theme, yMax: number) {
+    chart.options.color = theme.muted;
+    chart.options.borderColor = theme.border;
+
+    chart.options.plugins = {
+        legend: { display: false },
+        tooltip: {
+            backgroundColor: theme.text,
+            titleColor: theme.surface,
+            bodyColor: theme.surface,
+            footerColor: theme.surface,
+            multiKeyBackground: theme.surface,
+        },
     };
 
-    const createWarningLines = (data: WeatherData[]) => [
+    chart.options.scales = {
+        x: {
+            ticks: {
+                minRotation: 0,
+                maxRotation: 0,
+                color: theme.muted,
+            },
+            grid: { color: theme.border },
+            border: { color: theme.border },
+            // Reserve one row even when a provider has no time labels.
+            afterFit: (scale) => {
+                scale.height = theme.fontSize * 2.5;
+            },
+        },
+        y: {
+            min: 0,
+            max: yMax,
+            ticks: { stepSize: 2, color: theme.muted },
+            grid: { color: theme.border },
+            border: { color: theme.border },
+        },
+    };
+}
+
+function createWarningLines(data: WeatherData[], theme: Theme) {
+    return [
         {
             label: t("weather.licensed"),
             data: data.map(() => 11),
@@ -147,59 +162,82 @@ function updateCharts(obs: Chart | null, fore: Chart | null) {
             pointRadius: 0,
         },
     ];
+}
 
-    if (obs) {
-        obs.data.labels = OBSERVATIONS.value
-            .map((point) => formatClock(point.time))
-            .reverse();
+/** Observations arrive newest first and are drawn oldest first. */
+function updateObservationChart(chart: Chart, theme: Theme) {
+    const points = OBSERVATIONS.value;
 
-        obs.data.datasets = [
-            {
-                ...shared,
-                label: t("weather.gustUnit"),
-                data: OBSERVATIONS.value.map((obs) => obs.gust ?? 0).reverse(),
-                borderColor: theme.primary,
-            },
-            {
-                ...shared,
-                label: t("weather.windUnit"),
-                data: OBSERVATIONS.value.map((obs) => obs.speed ?? 0).reverse(),
-                borderColor: theme.sky,
-            },
-            ...createWarningLines(OBSERVATIONS.value),
-        ];
-        // "none" disables the update animation.
-        // It is too flashy when the array is fully replaced.
-        obs.update("none");
+    chart.data.labels = points
+        .map((point) => formatClock(point.time))
+        .reverse();
+
+    chart.data.datasets = [
+        {
+            ...LINE_STYLE,
+            label: t("weather.gustUnit"),
+            data: points.map((point) => point.gust ?? 0).reverse(),
+            borderColor: theme.primary,
+        },
+        {
+            ...LINE_STYLE,
+            label: t("weather.windUnit"),
+            data: points.map((point) => point.speed ?? 0).reverse(),
+            borderColor: theme.sky,
+        },
+        ...createWarningLines(points, theme),
+    ];
+
+    // "none" disables the update animation.
+    // It is too flashy when the array is fully replaced.
+    chart.update("none");
+}
+
+function updateForecastChart(chart: Chart, theme: Theme) {
+    const points = FORECASTS.value;
+
+    chart.data.labels = points.map((point) => formatClock(point.time));
+
+    chart.data.datasets = [
+        {
+            ...FORECAST_LINE_STYLE,
+            label: t("weather.gustForecastUnit"),
+            data: points.map((point) => point.gust ?? 0),
+            borderColor: theme.primary,
+            borderDash: [5, 5],
+        },
+        {
+            ...FORECAST_LINE_STYLE,
+            label: t("weather.windUnit"),
+            data: points.map((point) => point.speed ?? 0),
+            borderColor: theme.sky,
+            borderDash: [5, 5],
+        },
+        ...createWarningLines(points, theme),
+    ];
+
+    chart.update("none");
+}
+
+function updateCharts(
+    observationChart: Chart | null,
+    forecastChart: Chart | null,
+) {
+    const theme = getTheme();
+    const yMax = getMaxY();
+
+    for (const chart of [observationChart, forecastChart]) {
+        if (chart) {
+            applyChartTheme(chart, theme, yMax);
+        }
     }
 
-    if (fore) {
-        fore.data.labels = FORECASTS.value.map((point) =>
-            formatClock(point.time),
-        );
-        fore.data.datasets = [
-            {
-                ...shared,
-                label: t("weather.gustForecastUnit"),
-                data: FORECASTS.value.map((obs) => obs.gust ?? 0),
-                borderColor: theme.primary,
-                cubicInterpolationMode: "monotone",
-                borderDash: [5, 5],
-                borderWidth: 5,
-            },
-            {
-                ...shared,
-                label: t("weather.windUnit"),
-                data: FORECASTS.value.map((obs) => obs.speed ?? 0),
-                borderColor: theme.sky,
-                cubicInterpolationMode: "monotone",
-                borderDash: [5, 5],
-                borderWidth: 5,
-            },
-            ...createWarningLines(FORECASTS.value),
-        ];
+    if (observationChart) {
+        updateObservationChart(observationChart, theme);
+    }
 
-        fore.update("none");
+    if (forecastChart) {
+        updateForecastChart(forecastChart, theme);
     }
 }
 
@@ -213,6 +251,7 @@ function GraphLegend({ forecast }: { forecast: boolean }) {
         [t("weather.licensed"), "var(--color-danger)"],
         [t("weather.students"), "var(--color-warning)"],
     ];
+
     return (
         <div class="GraphLegend chart-legend mt-2">
             {labels.map(([label, color], index) => (
@@ -256,20 +295,20 @@ export function Graph(props: {
             );
         }
 
-        const unsubsribe = effect(() => {
+        const unsubscribe = effect(() => {
             // Canvas colors need an explicit update when appearance changes.
-            RESOLVED_THEME.value;
+            void RESOLVED_THEME.value;
             updateCharts(obsChart, foreChart);
         });
 
         return () => {
-            unsubsribe();
+            unsubscribe();
             obsChart?.destroy();
             foreChart?.destroy();
         };
     }, [HAS_WIND_OBSERVATIONS.value]);
 
-    const onMouseLeaveObs = () => {
+    const clearHoveredObservation = () => {
         HOVERED_OBSERVATION.value = undefined;
     };
 
@@ -287,7 +326,7 @@ export function Graph(props: {
                         <DataSource sources={[OBSERVATION_SOURCE.value]} />
                         {props.observationsTable}
                     </div>
-                    <div class="chart" onMouseLeave={onMouseLeaveObs}>
+                    <div class="chart" onMouseLeave={clearHoveredObservation}>
                         <canvas ref={obsChartRef} />
                     </div>
                     <GraphLegend forecast={false} />
@@ -314,7 +353,7 @@ export function Graph(props: {
                     class={
                         STALE_FORECASTS.value ? "chart stale" : "chart fresh"
                     }
-                    onMouseLeave={onMouseLeaveObs}
+                    onMouseLeave={clearHoveredObservation}
                 >
                     <canvas ref={foreChartRef} />
                 </div>
@@ -332,34 +371,38 @@ function createHoverPlugin(
         id: "hovered-compass",
         afterEvent(chart, { event, replay, inChartArea }) {
             // Updates and resizes replay old events, even after dismissal.
-            if (replay || !inChartArea || event.type === "mouseout") return;
+            if (replay || !inChartArea || event.type === "mouseout") {
+                return;
+            }
+
             // Chart.js queues mouse events until the next animation frame.
             if (
                 event.native instanceof MouseEvent &&
                 !chart.canvas.matches(":hover")
-            )
+            ) {
                 return;
-            const points = chart.getElementsAtEventForMode(
-                // Chart.js converts its own event type here, but types it as DOM.
-                event as unknown as Event,
-                "index",
-                {
-                    axis: "x",
-                    intersect: false,
-                },
+            }
+
+            // Chart.getElementsAtEventForMode() does the same, but its type
+            // does not accept Chart.js events.
+            const points = Interaction.modes.index(
+                chart,
+                event,
+                { axis: "x", intersect: false },
                 false,
             );
 
-            let index = points[0]?.index;
-            if (index !== undefined) {
-                if (reverse) {
-                    index = signal.value.length - index - 1;
-                }
+            const pointIndex = points[0]?.index;
+            if (pointIndex === undefined) {
+                return;
+            }
 
-                const obs = signal.value[index];
-                if (obs) {
-                    HOVERED_OBSERVATION.value = obs;
-                }
+            const index = reverse
+                ? signal.value.length - pointIndex - 1
+                : pointIndex;
+            const observation = signal.value[index];
+            if (observation) {
+                HOVERED_OBSERVATION.value = observation;
             }
         },
     };

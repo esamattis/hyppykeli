@@ -1,5 +1,6 @@
 import { QUERY_PARAMS } from "#app/state/query.ts";
 import { computed } from "@preact/signals";
+import { z } from "zod";
 import type {
     OpenMeteoPressureLevel,
     WeatherData,
@@ -28,6 +29,56 @@ export const MANUAL_ACTIVE = computed(() =>
     ].some((value) => !!value?.trim()),
 );
 
+/** A cell is either empty or a finite number within the limits. */
+function optionalCell(min: number = -Infinity, max: number = Infinity) {
+    return z
+        .string()
+        .trim()
+        .refine((text) => {
+            if (!text) {
+                return true;
+            }
+
+            const value = Number(text);
+            return Number.isFinite(value) && value >= min && value <= max;
+        });
+}
+
+const upperWindRow = z
+    .tuple([optionalCell(0), optionalCell(0, 360), optionalCell()])
+    .transform(([speed, direction, height]) => ({ speed, direction, height }));
+
+const upperWindRows = z.array(upperWindRow).length(7);
+
+/** An empty cell becomes undefined; z.number() rejects NaN and infinities. */
+function numberCell<Output>(schema: z.ZodType<Output, number | undefined>) {
+    return z
+        .string()
+        .transform((text) => (text.trim() ? Number(text) : undefined))
+        .pipe(schema);
+}
+
+const groundRow = z
+    .tuple([
+        numberCell(z.number().min(0).optional()),
+        numberCell(z.number().min(0).optional()),
+        numberCell(z.number().min(-1).max(360).optional()),
+        numberCell(z.number().min(0).max(60)),
+    ])
+    .transform(([gust, speed, direction, age]) => ({
+        gust,
+        speed,
+        direction,
+        age,
+    }));
+
+const groundRows = z.array(groundRow);
+
+/** Split semicolon-separated rows of comma-separated cells. */
+function splitRows(text: string) {
+    return text.split(";").map((row) => row.split(","));
+}
+
 /**
  * Decode seven altitude rows: speed, direction, height above the DZ.
  * Empty cells use forecast defaults; invalid overrides use live data.
@@ -35,30 +86,11 @@ export const MANUAL_ACTIVE = computed(() =>
 export function parseUpperWinds(
     text: string | undefined,
 ): ManualUpperWindInput[] | undefined {
-    if (!text?.trim()) return undefined;
-    const rows = text.split(";").map((row) => row.split(","));
-    if (rows.length !== 7) return undefined;
-    const winds = [];
-    for (const row of rows) {
-        if (row.length !== 3) return undefined;
-        const [speed = "", direction = "", height = ""] = row.map((value) =>
-            value.trim(),
-        );
-        if (
-            [speed, direction, height].some(
-                (value) => value && !Number.isFinite(Number(value)),
-            ) ||
-            (speed && Number(speed) < 0) ||
-            (direction && (Number(direction) < 0 || Number(direction) > 360))
-        )
-            return undefined;
-        winds.push({
-            speed,
-            direction,
-            height,
-        });
+    if (!text?.trim()) {
+        return undefined;
     }
-    return winds;
+
+    return upperWindRows.safeParse(splitRows(text)).data;
 }
 
 /**
@@ -68,50 +100,51 @@ export function parseUpperWinds(
 export function parseGroundObservations(
     text: string | undefined,
 ): ManualObservation[] | undefined {
-    if (!text?.trim()) return undefined;
-    const rows = text.split(";").map((row) => row.split(","));
-    const observations: ManualObservation[] = [];
-    for (const row of rows) {
-        if (row.length !== 4 || !row[3]?.trim()) return undefined;
-        const numbers = row.map((value) =>
-            value.trim() ? Number(value) : undefined,
-        );
-        const [gust, speed, direction, age] = numbers;
-        if (
-            numbers.some(
-                (value) => value !== undefined && !Number.isFinite(value),
-            ) ||
-            (gust !== undefined && gust < 0) ||
-            (speed !== undefined && speed < 0) ||
-            (direction !== undefined && (direction < -1 || direction > 360)) ||
-            age === undefined ||
-            age < 0 ||
-            age > 60
-        )
-            return undefined;
-        observations.push({ gust, speed, direction, age });
+    if (!text?.trim()) {
+        return undefined;
     }
-    return observations.sort((a, b) => a.age - b.age);
+
+    const observations = groundRows.safeParse(splitRows(text)).data;
+    return observations?.sort((a, b) => a.age - b.age);
 }
 
+// Separate signals for the texts, so that unrelated query changes do not parse
+// and report an invalid override again.
+const UPPER_WINDS_TEXT = computed(() => QUERY_PARAMS.value.MANUAL_upper_winds);
+const GROUND_TEXT = computed(() => QUERY_PARAMS.value.MANUAL_ground_obs);
+
+/** The upper winds of the URL; undefined when live data is used. */
+export const MANUAL_UPPER_WINDS = computed(() => {
+    const text = UPPER_WINDS_TEXT.value;
+    const winds = parseUpperWinds(text);
+    if (text?.trim() && !winds) {
+        console.warn("Ignoring invalid MANUAL_upper_winds", text);
+    }
+
+    return winds;
+});
+
+/** The ground observations of the URL; undefined when live data is used. */
+export const MANUAL_GROUND_OBSERVATIONS = computed(() => {
+    const text = GROUND_TEXT.value;
+    const observations = parseGroundObservations(text);
+    if (text?.trim() && !observations) {
+        console.warn("Ignoring invalid MANUAL_ground_obs", text);
+    }
+
+    return observations;
+});
+
+const MOCKED_VALUES = [
+    { targetKey: "direction", queryKey: "__directions" },
+    { targetKey: "gust", queryKey: "__gusts" },
+    { targetKey: "speed", queryKey: "__speeds" },
+] as const;
+
 export function mockAllEntries(target: WeatherData[]) {
-    mockEntries({
-        target: target,
-        targetKey: "direction",
-        queryKey: "__directions",
-    });
-
-    mockEntries({
-        target: target,
-        targetKey: "gust",
-        queryKey: "__gusts",
-    });
-
-    mockEntries({
-        target: target,
-        targetKey: "speed",
-        queryKey: "__speeds",
-    });
+    for (const { targetKey, queryKey } of MOCKED_VALUES) {
+        mockEntries({ target, targetKey, queryKey });
+    }
 }
 
 function mockEntries(params: {
@@ -130,12 +163,10 @@ function mockEntries(params: {
             .map((num) => Number(num))
             .reverse() ?? [];
 
-    let index = 0;
-    for (const value of mock) {
+    for (const [index, value] of mock.entries()) {
         const entry = params.target[index];
         if (entry) {
             entry[params.targetKey] = value;
         }
-        index++;
     }
 }

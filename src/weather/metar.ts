@@ -165,20 +165,17 @@ function parseAbbreviation(
     s: string,
     map: Record<string, string>,
 ): MetarAbbreviation | undefined {
-    let abbreviation = "";
-    let meaning;
-    let length = 3;
-    if (!s) return;
-    while (length && !meaning) {
-        abbreviation = s.slice(0, length);
-        meaning = map[abbreviation];
-        length--;
+    if (!s) {
+        return;
     }
-    if (meaning) {
-        return {
-            abbreviation: abbreviation,
-            meaning: meaning,
-        };
+
+    // Codes have up to three characters; prefer the longest match.
+    for (let length = 3; length > 0; length--) {
+        const abbreviation = s.slice(0, length);
+        const meaning = map[abbreviation];
+        if (meaning) {
+            return { abbreviation, meaning };
+        }
     }
 }
 
@@ -198,6 +195,7 @@ function parseWeatherAbbrv(
         res.push(weather);
         return parseWeatherAbbrv(s.slice(weather.abbreviation.length), res);
     }
+
     return res;
 }
 
@@ -207,7 +205,10 @@ export function parseRVR(rvrString: string): MetarRunwayVisibility | null {
         /(R\d{2})([LRC])?(\/)([PM])?(\d+)(?:V([PM])?(\d+))?([NUD])?(FT)?/.exec(
             rvrString,
         );
-    if (!matches) return null;
+    if (!matches) {
+        return null;
+    }
+
     return {
         runway: matches[1] ?? "",
         direction: matches[2],
@@ -222,6 +223,20 @@ export function parseRVR(rvrString: string): MetarRunwayVisibility | null {
     };
 }
 
+/** Build a layer from a cloud group matched by `parseClouds`. */
+function toCloud(token: string, match: RegExpExecArray): MetarCloud {
+    const [, abbreviation = "", height, type] = match;
+    const hasHeight = height !== undefined && /^\d{3}$/.test(height);
+
+    return {
+        abbreviation,
+        meaning: CLOUDS[abbreviation] ?? "",
+        metarCode: token,
+        altitude: hasHeight ? asInt(height) * 100 : null,
+        cumulonimbus: type === "CB",
+    };
+}
+
 class METAR {
     private fields: string[];
     private i = -1;
@@ -230,6 +245,7 @@ class METAR {
 
     constructor(metarString: string) {
         this.fields = metarString.trim().replace(/=$/, "").split(/\s+/);
+
         this.result = {
             type: "METAR",
             station: "",
@@ -286,16 +302,22 @@ class METAR {
 
     parseDate() {
         this.next();
-        const d = new Date();
-        d.setUTCDate(asInt(this.current.slice(0, 2)));
-        d.setUTCHours(asInt(this.current.slice(2, 4)));
-        d.setUTCMinutes(asInt(this.current.slice(4, 6)));
-        this.result.time = d;
+        const day = asInt(this.current.slice(0, 2));
+        const hours = asInt(this.current.slice(2, 4));
+        const minutes = asInt(this.current.slice(4, 6));
+
+        const time = new Date();
+        time.setUTCDate(day);
+        time.setUTCHours(hours);
+        time.setUTCMinutes(minutes);
+        this.result.time = time;
     }
 
     parseAuto() {
         this.result.auto = this.peek() === "AUTO";
-        if (this.result.auto) this.next();
+        if (this.result.auto) {
+            this.next();
+        }
     }
 
     parseCorrection() {
@@ -329,8 +351,14 @@ class METAR {
         if (this.peek().match(/^[0-9]{1,4}(SM?)/)) {
             return;
         }
-        this.next();
 
+        this.next();
+        this.parseWindReading();
+        this.parseWindVariation();
+    }
+
+    /** Decode a `dddffGggKT` group. */
+    private parseWindReading() {
         const direction = this.current.slice(0, 3);
         if (direction === "VRB") {
             this.result.wind.direction = "VRB";
@@ -352,10 +380,13 @@ class METAR {
         } else {
             throw new Error("Bad wind unit: " + this.current);
         }
+    }
 
+    private parseWindVariation() {
         const varMatch = this.peek().match(variableWind);
         if (varMatch) {
             this.next();
+
             this.result.wind.variation = {
                 min: asInt(varMatch[1] ?? ""),
                 max: asInt(varMatch[2] ?? ""),
@@ -365,7 +396,9 @@ class METAR {
 
     parseCavok() {
         this.result.cavok = this.peek() === "CAVOK";
-        if (this.result.cavok) this.next();
+        if (this.result.cavok) {
+            this.next();
+        }
     }
 
     parseVisibility() {
@@ -373,9 +406,15 @@ class METAR {
         this.result.visibilityVariation = null;
         this.result.visibilityVariationDirection = null;
 
-        if (this.result.cavok) return;
+        if (this.result.cavok) {
+            return;
+        }
+
         this.next();
-        if (this.current === "////") return;
+        if (this.current === "////") {
+            return;
+        }
+
         this.result.visibility = asInt(this.current.slice(0, 4));
 
         // Look for a minimum visibility report. Automatic stations may omit
@@ -389,7 +428,10 @@ class METAR {
     }
 
     parseRunwayVisibility() {
-        if (this.result.cavok) return;
+        if (this.result.cavok) {
+            return;
+        }
+
         if (this.peek().match(/^R[0-9]+/)) {
             this.next();
             this.result.rvr = parseRVR(this.current);
@@ -398,11 +440,19 @@ class METAR {
     }
 
     parseWeather() {
-        if (this.result.cavok) return;
+        if (this.result.cavok) {
+            return;
+        }
+
         const weather = parseWeatherAbbrv(this.peek());
 
-        if (!weather) return;
-        if (!this.result.weather) this.result.weather = [];
+        if (!weather) {
+            return;
+        }
+
+        if (!this.result.weather) {
+            this.result.weather = [];
+        }
 
         this.result.weather = this.result.weather.concat(weather);
         this.next();
@@ -410,70 +460,77 @@ class METAR {
     }
 
     parseClouds() {
-        if (this.result.cavok) return;
+        if (this.result.cavok) {
+            return;
+        }
+
         while (true) {
             const token = this.peek();
+            // Automatic stations report `//////` when a layer cannot be read.
             if (/^\/{6}(?:CB|TCU)?$/.test(token)) {
                 this.next();
-                if (token.endsWith("CB")) this.result.cbWithoutLayer = true;
+                if (token.endsWith("CB")) {
+                    this.result.cbWithoutLayer = true;
+                }
+
                 continue;
             }
+
             const match =
                 /^(NCD|SKC|CLR|NSC|FEW|SCT|BKN|OVC|VV)(\d{3}|\/{3})?(CB|TCU|\/{3})?$/.exec(
                     token,
                 );
-            if (!match) return;
-            const abbreviation = match[1] ?? "";
-            const height = match[2];
+            if (!match) {
+                return;
+            }
+
             this.next();
-            const cloud = {
-                abbreviation,
-                meaning: CLOUDS[abbreviation] ?? "",
-                metarCode: token,
-                altitude:
-                    height && /^\d{3}$/.test(height)
-                        ? asInt(height) * 100
-                        : null,
-                cumulonimbus: match[3] === "CB",
-            };
             this.result.clouds ??= [];
-            this.result.clouds.push(cloud);
+            this.result.clouds.push(toCloud(token, match));
         }
     }
 
     parseTempDewpoint() {
         this.next();
-        const replaced = this.current.replace(/M/g, "-");
-        const a = replaced.split("/");
-        if (2 !== a.length) return; // expecting XX/XX
-        this.result.temperature = asInt(a[0] ?? "");
-        this.result.dewpoint = asInt(a[1] ?? "");
+        // Expect XX/XX, where M marks a negative value.
+        const parts = this.current.replace(/M/g, "-").split("/");
+        if (parts.length !== 2) {
+            return;
+        }
+
+        this.result.temperature = asInt(parts[0] ?? "");
+        this.result.dewpoint = asInt(parts[1] ?? "");
     }
 
     parseAltimeter() {
-        let temp;
         this.next();
-        if (!this.current) return;
+        if (!this.current) {
+            return;
+        }
 
         // inches of mercury if AXXXX
-        if (this.current.length === 5 && "A" === this.current[0]) {
-            temp = this.current.slice(1, 3);
-            temp += ".";
-            temp += this.current.slice(3);
-            this.result.altimeterInHg = parseFloat(temp);
-        } else if (this.current.length && "Q" === this.current[0]) {
-            temp = this.current.slice(1);
-            this.result.altimeterInHpa = parseInt(temp, 10);
+        const inInches =
+            this.current.length === 5 && this.current.startsWith("A");
+
+        if (inInches) {
+            const whole = this.current.slice(1, 3);
+            const hundredths = this.current.slice(3);
+            this.result.altimeterInHg = parseFloat(`${whole}.${hundredths}`);
+        } else if (this.current.startsWith("Q")) {
+            this.result.altimeterInHpa = asInt(this.current.slice(1));
         }
     }
 
     parseRecentSignificantWeather() {
         this.next();
 
-        if (!this.current) return;
+        if (!this.current) {
+            return;
+        }
 
         if (RECENT_WEATHER[this.current]) {
             this.result.recentSignificantWeather = this.current;
+
             this.result.recentSignificantWeatherDescription =
                 RECENT_WEATHER[this.current] ?? null;
         }

@@ -6,7 +6,12 @@ import { getTheme } from "#app/styles/tokens.ts";
 import { t } from "#app/i18n/index.ts";
 import { circle, layerGroup } from "leaflet";
 import { useEffect, useMemo } from "preact/hooks";
-import type { Map as LeafletMap, LatLngLiteral, Circle } from "leaflet";
+import type {
+    Map as LeafletMap,
+    LatLngLiteral,
+    Circle,
+    LayerGroup,
+} from "leaflet";
 import type { WindAtHeight, JumpRunSettings } from "#app/map/types.ts";
 
 interface ReachAreasProps {
@@ -19,6 +24,113 @@ interface ReachAreasProps {
     satellite: boolean;
 }
 
+interface ReachArea {
+    height: number;
+    reach: ReturnType<typeof getCanopyReach>;
+}
+
+interface ReachLayers {
+    group: LayerGroup;
+    circles: Map<number, Circle>;
+}
+
+const REACH_KINDS = {
+    canopy: {
+        color: "mapCanopyReach",
+        help: "map.canopyReachHelp",
+        label: "map.canopyReachLabel",
+        unavailable: "map.canopyReachUnavailable",
+    },
+    wingsuit: {
+        color: "mapWingsuitReach",
+        help: "map.wingsuitReachHelp",
+        label: "map.wingsuitReachLabel",
+        unavailable: "map.wingsuitReachUnavailable",
+    },
+} as const;
+
+type ReachKind = keyof typeof REACH_KINDS;
+
+/** Move, create and remove circles so that they match the reachable areas. */
+function updateCircles(
+    layers: ReachLayers,
+    areas: ReachArea[],
+    target: LatLngLiteral | null,
+    kind: ReachKind,
+    color: string,
+) {
+    const activeHeights = new Set<number>();
+    for (const { height, reach } of areas) {
+        if (!target || !reach) {
+            continue;
+        }
+
+        activeHeights.add(height);
+        const center = driftCoordinates(target, { height: 0, ...reach });
+
+        const area =
+            layers.circles.get(height) ??
+            circle(center, {
+                radius: reach.radius,
+                weight: 2,
+                dashArray: "6 4",
+                fillOpacity: 0.07,
+                interactive: false,
+                className: `${kind}-reach-area`,
+            });
+
+        layers.circles.set(height, area);
+
+        area.setLatLng(center)
+            .setRadius(reach.radius)
+            .setStyle({ color, fillColor: color })
+            .addTo(layers.group)
+            .bringToBack();
+    }
+
+    for (const [height, area] of layers.circles) {
+        if (activeHeights.has(height)) {
+            continue;
+        }
+
+        layers.group.removeLayer(area);
+        layers.circles.delete(height);
+    }
+}
+
+function ReachSummary({
+    kind,
+    areas,
+}: {
+    kind: ReachKind;
+    areas: ReachArea[];
+}) {
+    const text = REACH_KINDS[kind];
+
+    const radii = areas.flatMap(({ reach }) =>
+        reach ? [`${Math.round(reach.radius)} m`] : [],
+    );
+
+    const available = radii.length > 0;
+    const label = available ? t(text.label, "").trim() : t(text.unavailable);
+    const value = available ? [...new Set(radii)].join(" / ") : "—";
+
+    return (
+        <span
+            class={`ReachAreas ${kind}-reach-summary`}
+            tabindex={0}
+            data-tooltip={t(text.help)}
+        >
+            <span class="summary-label">{label}</span>
+            <span
+                class={`value-number${available ? "" : " unavailable-value"}`}
+            >
+                {value}
+            </span>
+        </span>
+    );
+}
+
 export function ReachAreas({
     kind = "canopy",
     map,
@@ -29,12 +141,15 @@ export function ReachAreas({
     satellite,
 }: ReachAreasProps) {
     const wingsuit = kind === "wingsuit";
+
     const ratio = wingsuit
         ? settings.wingsuitGlideRatio
         : settings.canopyGlideRatio;
+
     const rate = wingsuit
         ? settings.wingsuitDescentRateMps
         : settings.canopyDescentRateMps;
+
     const key = JSON.stringify([
         winds,
         openingHeights,
@@ -45,6 +160,7 @@ export function ReachAreas({
         settings.canopyGlideRatio,
         settings.canopyDescentRateMps,
     ]);
+
     const areas = useMemo(
         () =>
             [...new Set(openingHeights)].map((height) => ({
@@ -55,96 +171,39 @@ export function ReachAreas({
             })),
         [key],
     );
+
     const layers = useMemo(
-        () => ({
+        (): ReachLayers => ({
             group: layerGroup(),
-            circles: new Map() as Map<number, Circle>,
+            circles: new Map<number, Circle>(),
         }),
         [map],
     );
+
     useEffect(() => {
-        if (!map) return;
+        if (!map) {
+            return;
+        }
+
         layers.group.addTo(map);
+
         return () => {
             layers.group.remove();
         };
     }, [map, layers]);
+
     useEffect(() => {
-        if (!map) return;
+        if (!map) {
+            return;
+        }
+
         const theme = getTheme(map.getContainer());
-        const activeHeights = new Set();
-        for (const { height, reach } of areas) {
-            if (!target || !reach) continue;
-            activeHeights.add(height);
-            const center = driftCoordinates(target, { height: 0, ...reach });
-            const area =
-                layers.circles.get(height) ??
-                circle(center, {
-                    radius: reach.radius,
-                    weight: 2,
-                    dashArray: "6 4",
-                    fillOpacity: 0.07,
-                    interactive: false,
-                    className: `${kind}-reach-area`,
-                });
-            layers.circles.set(height, area);
-            area.setLatLng(center)
-                .setRadius(reach.radius)
-                .setStyle({
-                    color: wingsuit
-                        ? theme.mapWingsuitReach
-                        : theme.mapCanopyReach,
-                    fillColor: wingsuit
-                        ? theme.mapWingsuitReach
-                        : theme.mapCanopyReach,
-                })
-                .addTo(layers.group)
-                .bringToBack();
-        }
-        for (const [height, area] of layers.circles) {
-            if (activeHeights.has(height)) continue;
-            layers.group.removeLayer(area);
-            layers.circles.delete(height);
-        }
+        const color = theme[REACH_KINDS[kind].color];
+        updateCircles(layers, areas, target, kind, color);
     }, [map, layers, target?.lat, target?.lng, areas, satellite]);
-    if (!target) return null;
-    const available = areas.filter(({ reach }) => reach);
-    return (
-        <span
-            class={`ReachAreas ${kind}-reach-summary`}
-            tabindex={0}
-            data-tooltip={t(
-                wingsuit ? "map.wingsuitReachHelp" : "map.canopyReachHelp",
-            )}
-        >
-            <span class="summary-label">
-                {available.length
-                    ? t(
-                          wingsuit
-                              ? "map.wingsuitReachLabel"
-                              : "map.canopyReachLabel",
-                          "",
-                      ).trim()
-                    : t(
-                          wingsuit
-                              ? "map.wingsuitReachUnavailable"
-                              : "map.canopyReachUnavailable",
-                      )}
-            </span>
-            <span
-                class={`value-number${available.length ? "" : " unavailable-value"}`}
-            >
-                {available.length
-                    ? [
-                          ...new Set(
-                              available.map(
-                                  ({ reach }) =>
-                                      `${Math.round(reach?.radius ?? 0)} m`,
-                              ),
-                          ),
-                      ].join(" / ")
-                    : "—"}
-            </span>
-        </span>
-    );
+    if (!target) {
+        return null;
+    }
+
+    return <ReachSummary kind={kind} areas={areas} />;
 }

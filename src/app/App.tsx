@@ -38,8 +38,77 @@ import { updateWeatherData } from "#app/weather/refresh.ts";
 import { Tooltips } from "#app/shared/Tooltips.tsx";
 import type { ManualModeHandle } from "#app/manual/ManualMode.tsx";
 
+function ErrorList({
+    errors,
+    retrying,
+    onRetry,
+}: {
+    errors: string[];
+    retrying: boolean;
+    onRetry: () => void;
+}) {
+    return (
+        <div id="errors" class="errors text-rem-0-7">
+            <Button
+                type="button"
+                class="px-1 py-0.5 me-2 text-inherit"
+                disabled={retrying}
+                onClick={onRetry}
+            >
+                {t("common.retry")}
+            </Button>
+            {errors.map((error) => (
+                <p role="alert">{error}</p>
+            ))}
+        </div>
+    );
+}
+
+// The table dialogs are plain functions, not components, so that their dates
+// are refreshed whenever App renders.
+function observationsTable() {
+    return (
+        <TableDialog id="observations-table" title={t("weather.observations")}>
+            <div class="observations">
+                <p class="date">{formatDate(new Date())}</p>
+                <div class="side-scroll">
+                    <DataTable
+                        data={OBSERVATIONS}
+                        thead={<ObservationTHead />}
+                        Rows={ObservationRows}
+                    />
+                </div>
+            </div>
+        </TableDialog>
+    );
+}
+
+function forecastsTable() {
+    return (
+        <TableDialog id="forecasts-table" title={t("weather.forecast")}>
+            <div class={STALE_FORECASTS.value ? "stale" : "fresh"}>
+                <p class="date">
+                    {formatDate(new Date())} {humanDayText(new Date())}
+                </p>
+                <p>
+                    <ForecastLocationInfo />
+                </p>
+                <div class="side-scroll">
+                    <DataTable
+                        data={FORECASTS}
+                        thead={<ForecastTHead />}
+                        Rows={ForecastRows}
+                    />
+                </div>
+            </div>
+        </TableDialog>
+    );
+}
+
 export function App() {
     const [retrying, setRetrying] = useState(false);
+    const manualEditorRef = useRef<ManualModeHandle>(null);
+
     async function retryErrors() {
         setRetrying(true);
         try {
@@ -48,7 +117,6 @@ export function App() {
             setRetrying(false);
         }
     }
-    const manualEditorRef = useRef<ManualModeHandle>(null);
 
     return (
         <>
@@ -56,19 +124,11 @@ export function App() {
             <ManualBanner onEdit={() => manualEditorRef.current?.open()} />
             <div class="App content grid">
                 {ERRORS.value.length > 0 ? (
-                    <div id="errors" class="errors text-rem-0-7">
-                        <Button
-                            type="button"
-                            class="px-1 py-0.5 me-2 text-inherit"
-                            disabled={retrying}
-                            onClick={retryErrors}
-                        >
-                            {t("common.retry")}
-                        </Button>
-                        {ERRORS.value.map((error) => {
-                            return <p role="alert">{error}</p>;
-                        })}
-                    </div>
+                    <ErrorList
+                        errors={ERRORS.value}
+                        retrying={retrying}
+                        onRetry={retryErrors}
+                    />
                 ) : null}
                 <header class="page-header">
                     <Title />
@@ -91,50 +151,8 @@ export function App() {
                 </div>
                 <LazyDropzoneMap /> <Compass floating={true} />
                 <Graph
-                    observationsTable={
-                        <TableDialog
-                            id="observations-table"
-                            title={t("weather.observations")}
-                        >
-                            <div class="observations">
-                                <p class="date">{formatDate(new Date())}</p>
-                                <div class="side-scroll">
-                                    <DataTable
-                                        data={OBSERVATIONS}
-                                        thead={<ObservationTHead />}
-                                        Rows={ObservationRows}
-                                    />
-                                </div>
-                            </div>
-                        </TableDialog>
-                    }
-                    forecastsTable={
-                        <TableDialog
-                            id="forecasts-table"
-                            title={t("weather.forecast")}
-                        >
-                            <div
-                                class={
-                                    STALE_FORECASTS.value ? "stale" : "fresh"
-                                }
-                            >
-                                <p class="date">
-                                    {formatDate(new Date())}{" "}
-                                    {humanDayText(new Date())}
-                                </p>
-                                <p>
-                                    <ForecastLocationInfo />
-                                </p>
-                                <div class="side-scroll">
-                                    <DataTable
-                                        data={FORECASTS}
-                                        thead={<ForecastTHead />}
-                                        Rows={ForecastRows}
-                                    />
-                                </div>
-                            </div>
-                        </TableDialog>
-                    }
+                    observationsTable={observationsTable()}
+                    forecastsTable={forecastsTable()}
                 />
                 <HighWinds />
                 <Info />

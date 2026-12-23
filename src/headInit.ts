@@ -12,15 +12,17 @@
     } catch {
         // Browser defaults still work when browser storage is unavailable.
     }
+
     const preference = theme === "light" || theme === "dark" ? theme : "system";
     const dark = matchMedia("(prefers-color-scheme: dark)").matches;
+    const systemTheme = dark ? "dark" : "light";
     root.dataset.themePreference = preference;
-    root.dataset.theme =
-        preference === "system" ? (dark ? "dark" : "light") : preference;
+    root.dataset.theme = preference === "system" ? systemTheme : preference;
+
+    const browserLanguage = navigator.language.toLowerCase().startsWith("fi")
+        ? "fi"
+        : "en";
+
     root.lang =
-        language === "en" || language === "fi"
-            ? language
-            : navigator.language.toLowerCase().startsWith("fi")
-              ? "fi"
-              : "en";
+        language === "en" || language === "fi" ? language : browserLanguage;
 })();

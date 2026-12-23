@@ -8,7 +8,10 @@ let resumeTimer: ReturnType<typeof setTimeout> | undefined;
 
 function resumeAfterIdle() {
     clearTimeout(resumeTimer);
-    if (interactions.size) return;
+    if (interactions.size) {
+        return;
+    }
+
     resumeTimer = setTimeout(() => {
         ANIMATIONS_RUNNING.value = true;
     }, 1000);
@@ -21,6 +24,8 @@ export function holdAnimations() {
     clearTimeout(resumeTimer);
     ANIMATIONS_RUNNING.value = false;
     return () => {
-        if (interactions.delete(interaction)) resumeAfterIdle();
+        if (interactions.delete(interaction)) {
+            resumeAfterIdle();
+        }
     };
 }

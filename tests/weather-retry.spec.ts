@@ -14,7 +14,9 @@ test("error panel forces fresh requests from all providers, including healthy ca
     let hold = false;
     await page.route("**/*", async (route) => {
         const url = new URL(route.request().url());
-        if (url.origin === new URL(baseURL).origin) return route.continue();
+        if (url.origin === new URL(baseURL).origin) {
+            return route.continue();
+        }
         if (
             ![
                 "opendata.fmi.fi",
@@ -22,16 +24,20 @@ test("error panel forces fresh requests from all providers, including healthy ca
                 "tie.digitraffic.fi",
                 "flyk.com",
             ].includes(url.hostname)
-        )
+        ) {
             return route.abort();
+        }
         const key = url.hostname + url.pathname;
         requests.set(key, (requests.get(key) ?? 0) + 1);
-        if (url.hostname === "opendata.fmi.fi")
+        if (url.hostname === "opendata.fmi.fi") {
             return route.fulfill({
                 contentType: "application/xml",
                 path: "tests/fixtures/forecast.xml",
             });
-        if (hold) await blocked;
+        }
+        if (hold) {
+            await blocked;
+        }
         return route.fulfill({ status: 503 });
     });
     await page.goto("/dz/?roadsid=5004&icaocode=EFUT&lat=60&lon=25");

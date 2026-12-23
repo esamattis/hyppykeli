@@ -592,13 +592,16 @@ test.describe("cloud parsing extensions", () => {
                 `EFJY 040720Z 19007KT 9999 ${code} 11/09 Q1014`,
             );
             expect(m.clouds).toHaveLength(1);
+            let altitude: number | null = 1500;
+            if (code.includes("///")) {
+                altitude = null;
+            } else if (code === "BKN000") {
+                altitude = 0;
+            }
+
             expect(m.clouds[0]).toMatchObject({
                 metarCode: code,
-                altitude: code.includes("///")
-                    ? null
-                    : code === "BKN000"
-                      ? 0
-                      : 1500,
+                altitude,
                 cumulonimbus: code.endsWith("CB"),
             });
             expect(m.cbWithoutLayer).toBe(false);

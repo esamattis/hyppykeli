@@ -7,9 +7,9 @@ interface FetchJSONOptions<T> {
     headers?: Record<string, string>;
     cache: ResponseCachePolicy<T>;
     cacheOnly?: boolean;
-    validate?: (data: T) => boolean;
 }
 
+/** Resolve to undefined when the request fails. */
 export async function fetchJSON<T>(
     url: string,
     options: FetchJSONOptions<T>,
@@ -21,11 +21,12 @@ export async function fetchJSON<T>(
             headers: options.headers,
             cacheOnly: options.cacheOnly,
             forceFetch: options.forceFetch,
-            validate: options.validate,
             cache: options.cache,
         });
+
         return result?.data;
     } catch {
+        // fetchCached has already logged the failure, unless it was aborted.
         return undefined;
     }
 }

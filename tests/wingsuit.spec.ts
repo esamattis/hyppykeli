@@ -53,12 +53,15 @@ test("wingsuit reach uses only winds above opening and rejects invalid flight se
     ];
     expect(getWingsuitReach(calm, 4000, 800, 1.6, 15).radius).toBe(4760);
     expect(getWingsuitReach(calm, 4000, 800, 1.6, 15).east).toBeCloseTo(0);
-    for (const opening of [4000, 4500, -1, NaN])
+    for (const opening of [4000, 4500, -1, NaN]) {
         expect(getWingsuitReach(winds, 4000, opening, 1.6, 15)).toBeNull();
-    for (const ratio of [0, -1, NaN, Infinity])
+    }
+    for (const ratio of [0, -1, NaN, Infinity]) {
         expect(getWingsuitReach(winds, 4000, 800, ratio, 15)).toBeNull();
-    for (const rate of [0, -1, NaN, Infinity])
+    }
+    for (const rate of [0, -1, NaN, Infinity]) {
         expect(getWingsuitReach(winds, 4000, 800, 1.6, rate)).toBeNull();
+    }
     expect(
         getWingsuitReach(
             [{ ...winds[0], speed: null }, winds[1]],

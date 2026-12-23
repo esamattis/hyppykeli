@@ -11,6 +11,7 @@ import { Tooltips } from "#app/shared/Tooltips.tsx";
 export function LandingPage() {
     const [coordinates, setCoordinates] =
         useState<LandingCoordinateSelection | null>(null);
+
     return (
         <main class="LandingPage content">
             <div class="landing-header mb-4">

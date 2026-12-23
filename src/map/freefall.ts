@@ -6,12 +6,17 @@ import type {
     JumpRunVelocity,
 } from "#app/map/types.ts";
 import type { LatLngLiteral } from "leaflet";
+import { toDegrees, toRadians } from "#app/shared/angles.ts";
 
 interface FreefallMotion extends FreefallDriftPoint {
     eastSpeed: number;
     northSpeed: number;
     downSpeed: number;
 }
+
+type Derivative = (state: FreefallMotion) => FreefallMotion;
+
+const GRAVITY = 9.80665;
 
 export const EARTH_RADIUS_METRES = 6371000;
 export const FREEFALL_EXIT = 4000;
@@ -33,65 +38,105 @@ export function getFreefallDrift(
     openingHeight: number = FREEFALL_OPENING,
     exitVelocity?: WindVector,
 ): FreefallDriftPoint[] | null {
-    if (
-        !Number.isFinite(exitHeight) ||
-        exitHeight <= openingHeight ||
-        !Number.isFinite(openingHeight) ||
-        openingHeight < FREEFALL_OPENING ||
-        !Number.isFinite(speedKmh) ||
-        speedKmh <= 0 ||
-        (exitVelocity &&
-            (!Number.isFinite(exitVelocity.east) ||
-                !Number.isFinite(exitVelocity.north))) ||
-        !hasDescendingWindHeights(winds)
-    )
-        return null;
+    const validExitHeight =
+        Number.isFinite(exitHeight) && exitHeight > openingHeight;
 
-    // Validate every level whose nearest-height region intersects the descent.
-    // Keep the full profile so unused neighbours still define its boundaries.
-    if (
-        winds.some((wind, index) => {
-            const above = winds[index - 1];
-            const below = winds[index + 1];
-            const top = above ? (above.height + wind.height) / 2 : Infinity;
-            const bottom = below ? (below.height + wind.height) / 2 : -Infinity;
-            return (
-                top >= openingHeight &&
-                bottom <= exitHeight &&
-                !getWindAtHeight(
-                    winds,
-                    Math.min(exitHeight, Math.max(openingHeight, wind.height)),
-                )
-            );
-        })
-    )
-        return null;
+    const validOpeningHeight =
+        Number.isFinite(openingHeight) && openingHeight >= FREEFALL_OPENING;
 
-    if (exitVelocity)
+    const validSpeed = Number.isFinite(speedKmh) && speedKmh > 0;
+    const validExitVelocity =
+        !exitVelocity ||
+        (Number.isFinite(exitVelocity.east) &&
+            Number.isFinite(exitVelocity.north));
+    if (
+        !validExitHeight ||
+        !validOpeningHeight ||
+        !validSpeed ||
+        !validExitVelocity ||
+        !hasDescendingWindHeights(winds) ||
+        !hasWindForDescent(winds, exitHeight, openingHeight)
+    ) {
+        return null;
+    }
+
+    const fallSpeed = speedKmh / 3.6;
+    if (exitVelocity) {
         return getJumpDrift(
             winds,
             exitHeight,
-            speedKmh / 3.6,
+            fallSpeed,
             openingHeight,
             exitVelocity,
         );
+    }
 
-    const atHeight = (height: number) => getWindAtHeight(winds, height);
-    const fallSpeed = speedKmh / 3.6;
+    return getConstantSpeedDrift(winds, exitHeight, fallSpeed, openingHeight);
+}
+
+/**
+ * Validate every level whose nearest-height region intersects the descent.
+ * Keep the full profile so unused neighbours still define its boundaries.
+ */
+function hasWindForDescent(
+    winds: WindAtHeight[],
+    exitHeight: number,
+    openingHeight: number,
+) {
+    return winds.every((wind, index) => {
+        const { top, bottom } = getLevelRegion(winds, index, wind);
+        const isUsed = top >= openingHeight && bottom <= exitHeight;
+        if (!isUsed) {
+            return true;
+        }
+
+        const height = Math.min(
+            exitHeight,
+            Math.max(openingHeight, wind.height),
+        );
+        return getWindAtHeight(winds, height) !== null;
+    });
+}
+
+/** Altitude range where the level is the nearest one. */
+function getLevelRegion(
+    winds: WindAtHeight[],
+    index: number,
+    wind: WindAtHeight,
+) {
+    const above = winds[index - 1];
+    const below = winds[index + 1];
+    return {
+        top: above ? (above.height + wind.height) / 2 : Infinity,
+        bottom: below ? (below.height + wind.height) / 2 : -Infinity,
+    };
+}
+
+/** Integrate wind drift over a descent at constant vertical speed. */
+function getConstantSpeedDrift(
+    winds: WindAtHeight[],
+    exitHeight: number,
+    fallSpeed: number,
+    openingHeight: number,
+): FreefallDriftPoint[] | null {
     const path = [{ height: exitHeight, east: 0, north: 0 }];
     let east = 0;
     let north = 0;
     for (let height = exitHeight; height > openingHeight;) {
         const boundary = getNextWindBoundary(winds, height);
         const nextHeight = Math.max(height - 100, boundary, openingHeight);
-        const wind = atHeight((height + nextHeight) / 2);
-        if (!wind) return null;
+        const wind = getWindAtHeight(winds, (height + nextHeight) / 2);
+        if (!wind) {
+            return null;
+        }
+
         const seconds = (height - nextHeight) / fallSpeed;
         east += wind.east * seconds;
         north += wind.north * seconds;
         path.push({ height: nextHeight, east, north });
         height = nextHeight;
     }
+
     return path;
 }
 
@@ -108,10 +153,12 @@ function getJumpDrift(
     openingHeight: number,
     exitVelocity: WindVector,
 ): FreefallDriftPoint[] | null {
-    const gravity = 9.80665;
-    const drag = gravity / terminalSpeed ** 2;
+    const drag = GRAVITY / terminalSpeed ** 2;
     const exitWind = getWindAtHeight(winds, exitHeight);
-    if (!exitWind) return null;
+    if (!exitWind) {
+        return null;
+    }
+
     let motion: FreefallMotion = {
         height: exitHeight,
         east: 0,
@@ -120,13 +167,78 @@ function getJumpDrift(
         northSpeed: exitVelocity.north + exitWind.north,
         downSpeed: 0,
     };
-    const derivative = (state: FreefallMotion): FreefallMotion => {
+    const derivative = createDerivative(winds, openingHeight, drag);
+    const path = [{ height: exitHeight, east: 0, north: 0 }];
+    let elapsed = 0;
+    let nextSample = 0.25;
+    // Bound work for implausibly slow or extreme speeds supplied in shared URLs.
+    for (let iteration = 0; iteration < 100000; iteration++) {
+        const wind = getWindAtHeight(winds, motion.height);
+        if (!wind) {
+            return null;
+        }
+
+        const relativeSpeed = Math.hypot(
+            motion.eastSpeed - wind.east,
+            motion.northSpeed - wind.north,
+            motion.downSpeed,
+        );
+
+        const seconds = Math.min(
+            0.05,
+            0.2 / (drag * Math.max(relativeSpeed, terminalSpeed)),
+        );
+
+        const next = rungeKuttaStep(derivative, motion, seconds);
+        if (next.height <= openingHeight) {
+            const opening = findOpening(
+                derivative,
+                motion,
+                seconds,
+                openingHeight,
+            );
+
+            path.push({
+                height: openingHeight,
+                east: opening.east,
+                north: opening.north,
+            });
+
+            return path;
+        }
+
+        motion = next;
+        elapsed += seconds;
+        if (elapsed >= nextSample - 1e-9) {
+            path.push({
+                height: motion.height,
+                east: motion.east,
+                north: motion.north,
+            });
+
+            nextSample += elapsed < 10 ? 0.25 : 1;
+        }
+    }
+
+    return null;
+}
+
+/** Rates of change of the motion under gravity and drag. */
+function createDerivative(
+    winds: WindAtHeight[],
+    openingHeight: number,
+    drag: number,
+): Derivative {
+    return (state) => {
         // RK stages may overshoot the opening altitude on the final step.
         const wind = getWindAtHeight(
             winds,
             Math.max(openingHeight, state.height),
         );
-        if (!wind) throw new Error("Missing jump-drift wind layer");
+        if (!wind) {
+            throw new Error("Missing jump-drift wind layer");
+        }
+
         const east = state.eastSpeed - wind.east;
         const north = state.northSpeed - wind.north;
         const resistance = drag * Math.hypot(east, north, state.downSpeed);
@@ -136,101 +248,75 @@ function getJumpDrift(
             north: state.northSpeed,
             eastSpeed: -resistance * east,
             northSpeed: -resistance * north,
-            downSpeed: gravity - resistance * state.downSpeed,
+            downSpeed: GRAVITY - resistance * state.downSpeed,
         };
     };
-    const advance = (
-        state: FreefallMotion,
-        slope: FreefallMotion,
-        seconds: number,
-    ): FreefallMotion => ({
+}
+
+function advanceMotion(
+    state: FreefallMotion,
+    slope: FreefallMotion,
+    seconds: number,
+): FreefallMotion {
+    return {
         height: state.height + slope.height * seconds,
         east: state.east + slope.east * seconds,
         north: state.north + slope.north * seconds,
         eastSpeed: state.eastSpeed + slope.eastSpeed * seconds,
         northSpeed: state.northSpeed + slope.northSpeed * seconds,
         downSpeed: state.downSpeed + slope.downSpeed * seconds,
-    });
-    const step = (state: FreefallMotion, seconds: number) => {
-        const a = derivative(state);
-        const b = derivative(advance(state, a, seconds / 2));
-        const c = derivative(advance(state, b, seconds / 2));
-        const d = derivative(advance(state, c, seconds));
-        return advance(
-            state,
-            {
-                height: (a.height + 2 * b.height + 2 * c.height + d.height) / 6,
-                east: (a.east + 2 * b.east + 2 * c.east + d.east) / 6,
-                north: (a.north + 2 * b.north + 2 * c.north + d.north) / 6,
-                eastSpeed:
-                    (a.eastSpeed +
-                        2 * b.eastSpeed +
-                        2 * c.eastSpeed +
-                        d.eastSpeed) /
-                    6,
-                northSpeed:
-                    (a.northSpeed +
-                        2 * b.northSpeed +
-                        2 * c.northSpeed +
-                        d.northSpeed) /
-                    6,
-                downSpeed:
-                    (a.downSpeed +
-                        2 * b.downSpeed +
-                        2 * c.downSpeed +
-                        d.downSpeed) /
-                    6,
-            },
-            seconds,
-        );
     };
-    const path = [{ height: exitHeight, east: 0, north: 0 }];
-    let elapsed = 0;
-    let nextSample = 0.25;
-    // Bound work for implausibly slow or extreme speeds supplied in shared URLs.
-    for (let iteration = 0; iteration < 100000; iteration++) {
-        const wind = getWindAtHeight(winds, motion.height);
-        if (!wind) return null;
-        const relativeSpeed = Math.hypot(
-            motion.eastSpeed - wind.east,
-            motion.northSpeed - wind.north,
-            motion.downSpeed,
-        );
-        const seconds = Math.min(
-            0.05,
-            0.2 / (drag * Math.max(relativeSpeed, terminalSpeed)),
-        );
-        let next = step(motion, seconds);
-        if (next.height <= openingHeight) {
-            // Refine the final time instead of interpolating distance by height:
-            // height is quadratic in time immediately after a level exit.
-            let low = 0;
-            let high = seconds;
-            for (let i = 0; i < 30; i++) {
-                const middle = (low + high) / 2;
-                next = step(motion, middle);
-                if (next.height > openingHeight) low = middle;
-                else high = middle;
-            }
-            path.push({
-                height: openingHeight,
-                east: next.east,
-                north: next.north,
-            });
-            return path;
-        }
-        motion = next;
-        elapsed += seconds;
-        if (elapsed >= nextSample - 1e-9) {
-            path.push({
-                height: motion.height,
-                east: motion.east,
-                north: motion.north,
-            });
-            nextSample += elapsed < 10 ? 0.25 : 1;
+}
+
+/** Fourth-order Runge–Kutta integration over one time step. */
+function rungeKuttaStep(
+    derivative: Derivative,
+    state: FreefallMotion,
+    seconds: number,
+) {
+    const a = derivative(state);
+    const b = derivative(advanceMotion(state, a, seconds / 2));
+    const c = derivative(advanceMotion(state, b, seconds / 2));
+    const d = derivative(advanceMotion(state, c, seconds));
+    const mean = (key: keyof FreefallMotion) =>
+        (a[key] + 2 * b[key] + 2 * c[key] + d[key]) / 6;
+
+    const slope = {
+        height: mean("height"),
+        east: mean("east"),
+        north: mean("north"),
+        eastSpeed: mean("eastSpeed"),
+        northSpeed: mean("northSpeed"),
+        downSpeed: mean("downSpeed"),
+    };
+
+    return advanceMotion(state, slope, seconds);
+}
+
+/**
+ * Refine the final time instead of interpolating distance by height:
+ * height is quadratic in time immediately after a level exit.
+ */
+function findOpening(
+    derivative: Derivative,
+    motion: FreefallMotion,
+    maximumSeconds: number,
+    openingHeight: number,
+) {
+    let low = 0;
+    let high = maximumSeconds;
+    let opening = motion;
+    for (let i = 0; i < 30; i++) {
+        const middle = (low + high) / 2;
+        opening = rungeKuttaStep(derivative, motion, middle);
+        if (opening.height > openingHeight) {
+            low = middle;
+        } else {
+            high = middle;
         }
     }
-    return null;
+
+    return opening;
 }
 
 function hasDescendingWindHeights(winds: WindAtHeight[]) {
@@ -256,12 +342,12 @@ export function getWindLevelsInRange(
     bottomHeight: number,
     topHeight: number,
 ): WindAtHeight[] {
-    if (!hasDescendingWindHeights(winds)) return [];
+    if (!hasDescendingWindHeights(winds)) {
+        return [];
+    }
+
     return winds.filter((wind, index) => {
-        const above = winds[index - 1];
-        const below = winds[index + 1];
-        const top = above ? (above.height + wind.height) / 2 : Infinity;
-        const bottom = below ? (below.height + wind.height) / 2 : -Infinity;
+        const { top, bottom } = getLevelRegion(winds, index, wind);
         return top > bottomHeight && bottom <= topHeight;
     });
 }
@@ -274,10 +360,16 @@ export function getNextWindBoundary(winds: WindAtHeight[], height: number) {
     for (let index = 1; index < winds.length; index++) {
         const above = winds[index - 1];
         const below = winds[index];
-        if (!above || !below) continue;
+        if (!above || !below) {
+            continue;
+        }
+
         const boundary = (above.height + below.height) / 2;
-        if (boundary < height) return boundary;
+        if (boundary < height) {
+            return boundary;
+        }
     }
+
     return 0;
 }
 
@@ -290,27 +382,31 @@ export function getWindAtHeight(
     winds: WindAtHeight[],
     height: number,
 ): WindVector | null {
-    if (!Number.isFinite(height) || !hasDescendingWindHeights(winds))
+    if (!Number.isFinite(height) || !hasDescendingWindHeights(winds)) {
         return null;
+    }
+
     // Use the same midpoint boundaries as integration. Subtracting distances
     // separately can round a decimal-height tie toward the lower level.
     const wind = winds.find((candidate, index) => {
         const below = winds[index + 1];
         return !below || height >= (candidate.height + below.height) / 2;
     });
-    if (
-        !wind ||
-        wind.speed === null ||
-        !Number.isFinite(wind.speed) ||
-        wind.speed < 0 ||
-        wind.direction === null ||
-        !Number.isFinite(wind.direction)
-    )
+    if (!wind) {
         return null;
-    const radians = (wind.direction * Math.PI) / 180;
+    }
+
+    const { speed, direction } = wind;
+    const hasSpeed = speed !== null && Number.isFinite(speed) && speed >= 0;
+    const hasDirection = direction !== null && Number.isFinite(direction);
+    if (!hasSpeed || !hasDirection) {
+        return null;
+    }
+
+    const radians = toRadians(direction);
     return {
-        east: -Math.sin(radians) * wind.speed,
-        north: -Math.cos(radians) * wind.speed,
+        east: -Math.sin(radians) * speed,
+        north: -Math.cos(radians) * speed,
     };
 }
 
@@ -325,22 +421,26 @@ export function getJumpRunVelocity(
 ): JumpRunVelocity | null {
     const wind = getWindAtHeight(winds, settings.exitHeight);
     const airspeed = settings.speedKmh / 3.6;
-    if (
-        !wind ||
-        !Number.isFinite(airspeed) ||
-        airspeed <= 0 ||
-        !Number.isFinite(settings.direction)
-    )
+    const validAirspeed = Number.isFinite(airspeed) && airspeed > 0;
+    if (!wind || !validAirspeed || !Number.isFinite(settings.direction)) {
         return null;
-    const radians = (settings.direction * Math.PI) / 180;
+    }
+
+    const radians = toRadians(settings.direction);
     const east = Math.sin(radians);
     const north = Math.cos(radians);
     const alongWind = wind.east * east + wind.north * north;
     const crossWind = wind.east * north - wind.north * east;
-    if (Math.abs(crossWind) > airspeed) return null;
+    if (Math.abs(crossWind) > airspeed) {
+        return null;
+    }
+
     const groundSpeed =
         Math.sqrt(Math.max(0, airspeed ** 2 - crossWind ** 2)) + alongWind;
-    if (groundSpeed <= 0) return null;
+    if (groundSpeed <= 0) {
+        return null;
+    }
+
     const ground = { east: east * groundSpeed, north: north * groundSpeed };
     return {
         ground,
@@ -358,22 +458,24 @@ export function driftCoordinates(
 ): [number, number] {
     const distance = Math.hypot(east, north) / EARTH_RADIUS_METRES;
     const bearing = Math.atan2(east, north);
-    const lat = (start.lat * Math.PI) / 180;
-    const lon = (start.lng * Math.PI) / 180;
+    const lat = toRadians(start.lat);
+    const lon = toRadians(start.lng);
+
     const endLat = Math.asin(
         Math.sin(lat) * Math.cos(distance) +
             Math.cos(lat) * Math.sin(distance) * Math.cos(bearing),
     );
+
     const endLon =
         lon +
         Math.atan2(
             Math.sin(bearing) * Math.sin(distance) * Math.cos(lat),
             Math.cos(distance) - Math.sin(lat) * Math.sin(endLat),
         );
-    return [
-        (endLat * 180) / Math.PI,
-        (((endLon * 180) / Math.PI + 540) % 360) - 180,
-    ];
+
+    // Keep the longitude between -180 and 180.
+    const longitude = ((toDegrees(endLon) + 540) % 360) - 180;
+    return [toDegrees(endLat), longitude];
 }
 
 /** @param groundVelocity Ground velocity in m/s. */

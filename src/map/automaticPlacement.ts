@@ -4,6 +4,7 @@ import {
     driftCoordinates,
     jumpRunCoordinates,
 } from "#app/map/freefall.ts";
+import { toRadians } from "#app/shared/angles.ts";
 import type {
     FreefallDriftPoint,
     WindVector,
@@ -51,17 +52,20 @@ function closestTranslation(
 ): WindVector | null {
     let best: WindVector | null = null;
     let distance = Infinity;
+
     const consider = (candidate: WindVector) => {
-        if (
-            !Number.isFinite(candidate.east) ||
-            !Number.isFinite(candidate.north) ||
-            constraints.some(
-                ({ direction, minimum }) =>
-                    dot(candidate, direction) <
-                    minimum - CONSTRAINT_TOLERANCE_METRES,
-            )
-        )
+        const isFinitePoint =
+            Number.isFinite(candidate.east) && Number.isFinite(candidate.north);
+
+        const isViolating = constraints.some(
+            ({ direction, minimum }) =>
+                dot(candidate, direction) <
+                minimum - CONSTRAINT_TOLERANCE_METRES,
+        );
+        if (!isFinitePoint || isViolating) {
             return;
+        }
+
         const next = Math.hypot(
             candidate.east - preferred.east,
             candidate.north - preferred.north,
@@ -71,19 +75,28 @@ function closestTranslation(
             distance = next;
         }
     };
+
     consider(preferred);
-    if (best) return best;
+    if (best) {
+        return best;
+    }
+
     for (const [index, a] of constraints.entries()) {
         const shift = a.minimum - dot(preferred, a.direction);
+
         consider({
             east: preferred.east + shift * a.direction.east,
             north: preferred.north + shift * a.direction.north,
         });
+
         for (const b of constraints.slice(index + 1)) {
             const determinant =
                 a.direction.east * b.direction.north -
                 a.direction.north * b.direction.east;
-            if (Math.abs(determinant) < PARALLEL_DIRECTION_TOLERANCE) continue;
+            if (Math.abs(determinant) < PARALLEL_DIRECTION_TOLERANCE) {
+                continue;
+            }
+
             consider({
                 east:
                     (a.minimum * b.direction.north -
@@ -96,6 +109,7 @@ function closestTranslation(
             });
         }
     }
+
     return best;
 }
 
@@ -114,30 +128,73 @@ export function startForAutomaticRun(
     winds: WindAtHeight[],
 ): LatLngLiteral | null {
     const { velocity } = calculation;
-    if (!velocity || !group.length || winds.at(-1)?.height !== 0) return null;
-    // A calm observation need not have a meaningful bearing.
-    const profile = winds.map((wind) =>
-        wind.speed === 0 ? { ...wind, direction: 0 } : wind,
+    if (!velocity || !group.length || winds.at(-1)?.height !== 0) {
+        return null;
+    }
+
+    const plan = collectOpenings(
+        settings,
+        group,
+        calculation,
+        velocity.ground,
+        winds,
     );
+    if (!plan) {
+        return null;
+    }
+
+    const translation = closestTranslation(plan.preferred, plan.constraints);
+    if (!translation) {
+        return null;
+    }
+
+    const [lat, lng] = driftCoordinates(target, { height: 0, ...translation });
+    const start = { lat, lng };
+    // Check the same spherical positions that the map will render. Large offsets
+    // or near-opposing winds must not escape the constraints through projection.
+    const staysUpwind = plan.checks.every((check) =>
+        isOpeningUpwind(target, start, settings, velocity.ground, check),
+    );
+
+    return staysUpwind ? start : null;
+}
+
+/**
+ * Each jumper's opening relative to the first exit, the resulting constraints
+ * on translating the run, and the preferred translation.
+ */
+function collectOpenings(
+    settings: JumpRunSettings,
+    group: JumpRunJumper[],
+    calculation: JumpRunCalculation,
+    groundVelocity: WindVector,
+    winds: WindAtHeight[],
+) {
     const constraints: OpeningWindConstraint[] = [];
     const preferred = { east: 0, north: 0 };
     const checks: AutomaticOpeningCheck[] = [];
     for (const [index, jumper] of group.entries()) {
-        const path = calculation.drift(jumper);
-        const opening = path?.at(-1);
-        if (!opening) return null;
+        const opening = calculation.drift(jumper)?.at(-1);
+        if (!opening) {
+            return null;
+        }
+
         const seconds = settings.separationSeconds * index;
         const offset = {
-            east: opening.east + velocity.ground.east * seconds,
-            north: opening.north + velocity.ground.north * seconds,
+            east: opening.east + groundVelocity.east * seconds,
+            north: opening.north + groundVelocity.north * seconds,
         };
+
         const drift = getCanopyDrift(
-            profile,
+            winds,
             jumper.openingHeight,
             settings.canopyDescentRateMps,
             CANOPY_PATTERN_HEIGHT,
         )?.at(-1);
-        if (!drift) return null;
+        if (!drift) {
+            return null;
+        }
+
         const directions: WindVector[] = [];
         const distance = Math.hypot(drift.east, drift.north);
         if (distance > ZERO_DRIFT_TOLERANCE_METRES) {
@@ -145,73 +202,99 @@ export function startForAutomaticRun(
                 east: -drift.east / distance,
                 north: -drift.north / distance,
             };
+
             directions.push(direction);
+
             // The margin absorbs local-plane/spherical projection error;
-            // the final geographic openings are checked below as well.
+            // the final geographic openings are checked as well.
             const minimum =
                 UPWIND_BUFFER_METRES +
                 PROJECTION_MARGIN_METRES -
                 dot(offset, direction);
-            const existing = constraints.find(
-                (item) =>
-                    Math.hypot(
-                        item.direction.east - direction.east,
-                        item.direction.north - direction.north,
-                    ) < DIRECTION_MATCH_TOLERANCE,
-            );
-            if (existing)
-                existing.minimum = Math.max(existing.minimum, minimum);
-            else constraints.push({ direction, minimum });
+
+            addConstraint(constraints, { direction, minimum });
         }
+
         preferred.east -= (offset.east + drift.east) / group.length;
         preferred.north -= (offset.north + drift.north) / group.length;
         checks.push({ index, opening, directions });
     }
-    const translation = closestTranslation(preferred, constraints);
-    if (!translation) return null;
-    const [lat, lng] = driftCoordinates(target, { height: 0, ...translation });
-    const start = { lat, lng };
-    // Check the same spherical positions that the map will render. Large offsets
-    // or near-opposing winds must not escape the constraints through projection.
-    for (const { index, opening, directions } of checks) {
-        const [exitLat, exitLng] = jumpRunCoordinates(
-            start,
-            settings,
-            index,
-            velocity.ground,
-        );
-        const [openingLat, openingLng] = driftCoordinates(
-            { lat: exitLat, lng: exitLng },
-            opening,
-        );
-        const radians = Math.PI / 180;
-        const from = target.lat * radians;
-        const to = openingLat * radians;
-        const delta = (openingLng - target.lng) * radians;
-        const east = Math.sin(delta) * Math.cos(to);
-        const north =
-            Math.cos(from) * Math.sin(to) -
-            Math.sin(from) * Math.cos(to) * Math.cos(delta);
-        const length = Math.hypot(east, north);
-        const distance =
-            EARTH_RADIUS_METRES *
-            Math.atan2(
-                length,
-                Math.sin(from) * Math.sin(to) +
-                    Math.cos(from) * Math.cos(to) * Math.cos(delta),
-            );
-        const offset = length
-            ? {
-                  east: (east / length) * distance,
-                  north: (north / length) * distance,
-              }
-            : { east: 0, north: 0 };
-        if (
-            directions.some(
-                (direction) => dot(offset, direction) < UPWIND_BUFFER_METRES,
-            )
-        )
-            return null;
+
+    return { constraints, preferred, checks };
+}
+
+/** Keep only the strictest constraint in each direction. */
+function addConstraint(
+    constraints: OpeningWindConstraint[],
+    { direction, minimum }: OpeningWindConstraint,
+) {
+    const existing = constraints.find(
+        (item) =>
+            Math.hypot(
+                item.direction.east - direction.east,
+                item.direction.north - direction.north,
+            ) < DIRECTION_MATCH_TOLERANCE,
+    );
+    if (existing) {
+        existing.minimum = Math.max(existing.minimum, minimum);
+    } else {
+        constraints.push({ direction, minimum });
     }
-    return start;
+}
+
+function isOpeningUpwind(
+    target: LatLngLiteral,
+    start: LatLngLiteral,
+    settings: JumpRunSettings,
+    groundVelocity: WindVector,
+    { index, opening, directions }: AutomaticOpeningCheck,
+) {
+    const [exitLat, exitLng] = jumpRunCoordinates(
+        start,
+        settings,
+        index,
+        groundVelocity,
+    );
+
+    const [lat, lng] = driftCoordinates(
+        { lat: exitLat, lng: exitLng },
+        opening,
+    );
+
+    const offset = geographicOffset(target, { lat, lng });
+    return !directions.some(
+        (direction) => dot(offset, direction) < UPWIND_BUFFER_METRES,
+    );
+}
+
+/** Great-circle distance from one position to another, split east and north. */
+function geographicOffset(
+    origin: LatLngLiteral,
+    destination: LatLngLiteral,
+): WindVector {
+    const from = toRadians(origin.lat);
+    const to = toRadians(destination.lat);
+    const delta = toRadians(destination.lng - origin.lng);
+    const east = Math.sin(delta) * Math.cos(to);
+
+    const north =
+        Math.cos(from) * Math.sin(to) -
+        Math.sin(from) * Math.cos(to) * Math.cos(delta);
+
+    const length = Math.hypot(east, north);
+    if (!length) {
+        return { east: 0, north: 0 };
+    }
+
+    const angle = Math.atan2(
+        length,
+        Math.sin(from) * Math.sin(to) +
+            Math.cos(from) * Math.cos(to) * Math.cos(delta),
+    );
+
+    const distance = EARTH_RADIUS_METRES * angle;
+    return {
+        east: (east / length) * distance,
+        north: (north / length) * distance,
+    };
 }

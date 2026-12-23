@@ -91,7 +91,9 @@ test("changing locations supersedes a blocked refresh without stale writes or er
             "latlon",
         );
         requested.push(coordinates);
-        if (coordinates === "60,25") await blocked;
+        if (coordinates === "60,25") {
+            await blocked;
+        }
         await route.fulfill({
             contentType: "application/xml",
             path: "tests/fixtures/forecast.xml",

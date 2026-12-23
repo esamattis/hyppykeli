@@ -89,7 +89,9 @@ test("weather modules stay idle until startup and repeated startup polls only on
                 path: "tests/fixtures/forecast.xml",
             });
         }
-        if (url.origin !== new URL(baseURL).origin) return route.abort();
+        if (url.origin !== new URL(baseURL).origin) {
+            return route.abort();
+        }
         return route.continue();
     });
     await page.goto("/startup-test?lat=62&lon=25");
@@ -126,7 +128,9 @@ test("weather modules stay idle until startup and repeated startup polls only on
         for (const state of [FORECASTS, STALE_FORECASTS, LOADING, ERRORS]) {
             let initial = true;
             state.subscribe(() => {
-                if (!initial) window.weatherChanges.push("changed");
+                if (!initial) {
+                    window.weatherChanges.push("changed");
+                }
                 initial = false;
             });
         }

@@ -2,6 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 const DEV_URL = "http://127.0.0.1:8491";
 const PRODUCTION_URL = "http://127.0.0.1:8492";
+// Lets the tests run while the normal dev server of this checkout is running.
+const SERVER_ENV = { VITE_CACHE_DIR: "node_modules/.vite-playwright" };
 const PRODUCTION_TESTS = "**/production.spec.ts";
 
 export default defineConfig({
@@ -44,12 +46,14 @@ export default defineConfig({
         {
             command: "vite --host 127.0.0.1 --port 8491 --strictPort",
             url: DEV_URL,
+            env: SERVER_ENV,
             reuseExistingServer: !process.env.CI,
         },
         {
             command:
                 "vite build --logLevel warn && vite preview --host 127.0.0.1 --port 8492 --strictPort",
             url: PRODUCTION_URL,
+            env: SERVER_ENV,
             reuseExistingServer: !process.env.CI,
         },
     ],

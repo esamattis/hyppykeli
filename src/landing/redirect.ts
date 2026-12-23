@@ -4,10 +4,11 @@ import {
     partialDropzones,
 } from "#app/dropzones.ts";
 import { removeNullish } from "#app/shared/values.ts";
-import type { QueryParams } from "#app/state/query.ts";
+import { readStoredDropzones } from "#app/state/storedDropzones.ts";
 
 export function redirectToDz() {
     const params = new URLSearchParams(window.location.search);
+
     const redirectName =
         params.get("dz") ?? localStorage.getItem("previous_dz");
 
@@ -19,6 +20,7 @@ export function redirectToDz() {
     }
 
     const [navigation] = performance.getEntriesByType("navigation");
+
     const usingBackButton =
         navigation instanceof PerformanceNavigationTiming &&
         navigation.type === "back_forward";
@@ -27,13 +29,7 @@ export function redirectToDz() {
         return;
     }
 
-    let saved: QueryParams[] = [];
-
-    try {
-        saved = JSON.parse(localStorage.getItem("saved_dzs") ?? "[]");
-    } catch {}
-
-    const savedDz = saved.find((s) => s.name === redirectName);
+    const savedDz = readStoredDropzones().find((s) => s.name === redirectName);
 
     if (savedDz) {
         const qs = new URLSearchParams(removeNullish(savedDz));
@@ -42,11 +38,10 @@ export function redirectToDz() {
     }
 
     const dz = [...completeDropzones, ...partialDropzones].find(
-        (dz) => dz.name === redirectName,
+        (candidate) => candidate.name === redirectName,
     );
 
     if (dz) {
         window.location.href = dropzoneHref(dz);
-        return;
     }
 }
