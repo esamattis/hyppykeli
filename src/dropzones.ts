@@ -6,7 +6,11 @@ export interface LandingDropzone {
     mapCoordinates?: [number, number];
     name: string;
     qs: { [Key in keyof QueryParams]?: string | number };
-    description: string | (() => string);
+    place: string;
+    /** Left out when the place is named after its municipality. */
+    municipality?: string;
+    /** What is missing from the weather data of a partial dropzone. */
+    limitation?: () => string;
 }
 
 // URL elevations are metres AMSL, converted from feet using 1 ft = 0.3048 m.
@@ -23,7 +27,8 @@ export const completeDropzones: LandingDropzone[] = [
             lon: 25.66659,
             elevation: 140.208,
         },
-        description: "– Tikkakoski, Jyväskylä",
+        place: "Tikkakoski",
+        municipality: "Jyväskylä",
     },
     {
         name: "EFUT",
@@ -37,7 +42,8 @@ export const completeDropzones: LandingDropzone[] = [
             default_jump_group_count: 8,
             elevation: 103.3272,
         },
-        description: "– Utti, Kouvola",
+        place: "Utti",
+        municipality: "Kouvola",
     },
     {
         name: "EFPO",
@@ -49,7 +55,7 @@ export const completeDropzones: LandingDropzone[] = [
             default_jump_run_direction: 123.86831214563642,
             elevation: 13.5636,
         },
-        description: "– Pori",
+        place: "Pori",
     },
     {
         name: "EFLP",
@@ -61,7 +67,7 @@ export const completeDropzones: LandingDropzone[] = [
             default_jump_run_direction: 246.94481365446393,
             elevation: 106.3752,
         },
-        description: "– Lappeenranta",
+        place: "Lappeenranta",
     },
     {
         name: "EFKU",
@@ -73,7 +79,8 @@ export const completeDropzones: LandingDropzone[] = [
             default_jump_run_direction: 158.73545711208953,
             elevation: 98.7552,
         },
-        description: "– Rissala, Siilinjärvi",
+        place: "Rissala",
+        municipality: "Siilinjärvi",
     },
     {
         name: "EFOU",
@@ -85,7 +92,8 @@ export const completeDropzones: LandingDropzone[] = [
             default_jump_run_direction: 119.46945423942509,
             elevation: 14.6304,
         },
-        description: "– Oulunsalo, Oulu",
+        place: "Oulunsalo",
+        municipality: "Oulu",
     },
     {
         name: "EFTP",
@@ -98,7 +106,7 @@ export const completeDropzones: LandingDropzone[] = [
             default_jump_run_direction: 66.34997828860338,
             elevation: 119.0244,
         },
-        description: "– Tampere-Pirkkala",
+        place: "Tampere-Pirkkala",
     },
     {
         name: "EFTU",
@@ -110,7 +118,7 @@ export const completeDropzones: LandingDropzone[] = [
             default_jump_run_direction: 84.28013807069266,
             elevation: 49.0728,
         },
-        description: "– Turku",
+        place: "Turku",
     },
     {
         name: "EFKE",
@@ -120,7 +128,8 @@ export const completeDropzones: LandingDropzone[] = [
             icaocode: "EFKE",
             elevation: 18.8976,
         },
-        description: "- Lautiosaari, Keminmaa",
+        place: "Lautiosaari",
+        municipality: "Keminmaa",
     },
     {
         name: "EFVA",
@@ -132,7 +141,7 @@ export const completeDropzones: LandingDropzone[] = [
             default_jump_run_direction: 163.12222940870856,
             elevation: 6.4008,
         },
-        description: "- Vaasa",
+        place: "Vaasa",
     },
 ];
 
@@ -146,7 +155,7 @@ export const partialDropzones: LandingDropzone[] = [
             elevation: 58,
             default_jump_run_direction: 180,
         },
-        description: "— Kuusiku",
+        place: "Kuusiku",
     },
     {
         name: "EFJM",
@@ -158,7 +167,8 @@ export const partialDropzones: LandingDropzone[] = [
             name: "EFJM",
             elevation: 153.924,
         },
-        description: () => t("landing.partialJamijarvi"),
+        place: "Jämijärvi",
+        limitation: () => t("landing.partialJamijarvi"),
     },
     {
         name: "EFAL",
@@ -170,7 +180,8 @@ export const partialDropzones: LandingDropzone[] = [
             name: "EFAL",
             elevation: 124.0536,
         },
-        description: () => t("landing.partialAlavus"),
+        place: "Alavus",
+        limitation: () => t("landing.partialAlavus"),
     },
     {
         name: "EFLA",
@@ -182,7 +193,9 @@ export const partialDropzones: LandingDropzone[] = [
             lon: 25.692989,
             elevation: 153.0096,
         },
-        description: () => t("landing.partialVesivehmaa"),
+        place: "Vesivehmaa",
+        municipality: "Asikkala",
+        limitation: () => t("landing.partialVesivehmaa"),
     },
     {
         name: "EFIM",
@@ -195,7 +208,8 @@ export const partialDropzones: LandingDropzone[] = [
             lon: 28.899139,
             elevation: 103.0224,
         },
-        description: () => t("landing.partialImmola"),
+        place: "Immola",
+        limitation: () => t("landing.partialImmola"),
     },
     {
         name: "Meripuisto",
@@ -206,7 +220,9 @@ export const partialDropzones: LandingDropzone[] = [
             lat: 60.155164,
             lon: 24.946002,
         },
-        description: () => t("landing.partialMeripuisto"),
+        place: "Meripuisto",
+        municipality: "Helsinki",
+        limitation: () => t("landing.partialMeripuisto"),
     },
     {
         name: "Yyteri",
@@ -220,7 +236,9 @@ export const partialDropzones: LandingDropzone[] = [
             map_jumpers:
                 "s180h800_s180h800_s180h800_s180h800_s180h800_s180h800",
         },
-        description: () => t("landing.partialYyteri"),
+        place: "Yyteri",
+        municipality: "Pori",
+        limitation: () => t("landing.partialYyteri"),
     },
 ];
 

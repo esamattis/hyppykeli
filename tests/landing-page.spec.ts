@@ -218,17 +218,17 @@ test("every listed dropzone has a pin linking to its dropzone", async ({
     await page.goto("/?no_redirect");
     const pins = page.locator(".dropzone-pin");
     await expect(pins).toHaveCount(17);
-    const links = await page.locator(".dz-list a").evaluateAll((links) =>
-        links.map((link) => ({
-            name: link.textContent.trim(),
-            href: link.getAttribute("href"),
-        })),
+    const sortedHrefs = async (selector: string) => {
+        const hrefs = await page
+            .locator(selector)
+            .evaluateAll((links) =>
+                links.map((link) => link.getAttribute("href")),
+            );
+        return hrefs.sort();
+    };
+    expect(await sortedHrefs(".dropzone-pin")).toEqual(
+        await sortedHrefs(".dz-list a"),
     );
-    for (const link of links) {
-        await expect(
-            page.locator(`.dropzone-pin[aria-label="${link.name}"]`),
-        ).toHaveAttribute("href", link.href);
-    }
     await page.locator('.dropzone-pin[aria-label="EFJY"]').click();
     await page.waitForURL(/\/dz\//);
     expect(new URL(page.url()).searchParams.get("icaocode")).toBe("EFJY");

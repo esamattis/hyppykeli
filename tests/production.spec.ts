@@ -37,7 +37,7 @@ test.describe("without JavaScript", () => {
         await expect(finnish).toHaveCount(1);
         await expect(finnish).toBeHidden();
         await expect(
-            page.getByRole("link", { name: "EFJY", exact: true }),
+            page.getByRole("link", { name: "EFJY Tikkakoski Jyväskylä" }),
         ).toHaveAttribute("href", /^\/dz\/\?.*icaocode=EFJY/);
         await expect(page.locator('meta[name="description"]')).toHaveAttribute(
             "content",

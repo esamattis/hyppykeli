@@ -23,6 +23,7 @@ export interface IconProps {
         | "help"
         | "table"
         | "up"
+        | "forward"
         | "chart"
         | "wind"
         | "windLevels"
@@ -158,6 +159,7 @@ const artwork = {
         </>
     ),
     up: <path d="M12 20V4m-7 7 7-7 7 7" />,
+    forward: <path d="m9 5 7 7-7 7" />,
     chart: <path d="M4 3v17h17M7 15l5-5 4 3 5-7M16 6h5v5" />,
     wind: (
         <path d="M3 8h13a3 3 0 1 0-3-3M3 12h16a3 3 0 1 1-3 3M3 16h6a2 2 0 1 1-2 2" />

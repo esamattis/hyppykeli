@@ -40,9 +40,9 @@ behavior. Store scalar fields and jumper encodings using the existing query
 schema, not JSON blobs.
 
 Use the listing name for the entry's `name`; retain `qs.name` when the URL uses
-it to name the opened dropzone. Follow existing description conventions. Add
-translated descriptions in every supported language in `src/i18n`
-when needed. A landing coordinate pair in `qs` also supplies its map pin, so no
+it to name the opened dropzone. Set `place`, and `municipality` when it differs
+from the place. For partial dropzones, describe the missing weather data briefly
+in `limitation`, translated in every supported language in `src/i18n`. A landing coordinate pair in `qs` also supplies its map pin, so no
 `mapCoordinates` fallback is needed for that entry.
 
 Update affected list-count expectations in `tests/landing-page.spec.ts` and run

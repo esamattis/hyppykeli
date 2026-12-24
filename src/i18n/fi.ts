@@ -574,9 +574,8 @@ export const finnish = {
     "forecast.location": "Ennuste on tehty alueelle",
     "title.emptyName": "Tyhjä nimi palauttaa automaattisen nimen.",
     "landing.dropzones": "Hyppypaikat",
-    "landing.complete": "Seuraaville hyppypaikoille löytyy kattavat säätiedot:",
-    "landing.partial":
-        "Vajaavaiset tiedot löytyvät myös seuraaville paikoille:",
+    "landing.complete": "Kattavat säätiedot",
+    "landing.partial": "Rajalliset säätiedot",
     "landing.mapRegion": "Valitse DZ:n sijainti kartalta",
     "landing.useLocation": "Käytä nykyistä sijaintiani",
     "landing.clear": (label) => `Tyhjennä ${label}`,
@@ -628,15 +627,10 @@ export const finnish = {
     "landing.createButton": "Luo",
     "landing.savedLocally":
         "Hyppypaikka tallennetaan vain tähän selaimeen. Hyppypaikan voi jakaa muille jakamalla sen linkin.",
-    "landing.partialJamijarvi":
-        "– Jämijärvi. Ei METAR-sanomia, havaintoasema kaukana.",
-    "landing.partialAlavus":
-        "– Alavus. Ei METAR-sanomia, käytetään tieliikenteen säähavaintoasemaa.",
-    "landing.partialVesivehmaa":
-        "– Vesivehmaa, Asikkala. Vain METAR-sanomat ja ennusteet.",
-    "landing.partialImmola": "– Immola. Ei METAR-sanomia.",
-    "landing.partialMeripuisto":
-        "– Meripuisto, Helsinki. EFKH:n havainnot ja METAR-sanomat.",
-    "landing.partialYyteri":
-        "– Yyteri, Pori. Ei METAR-sanomia, käytetään tieliikenteen säähavaintoasemaa.",
+    "landing.partialJamijarvi": "Havaintoasema kaukana, ei METARia",
+    "landing.partialAlavus": "Tiesääasema, ei METARia",
+    "landing.partialVesivehmaa": "Vain METAR ja ennusteet",
+    "landing.partialImmola": "Ei METARia",
+    "landing.partialMeripuisto": "Käyttää EFHK:n säätietoja",
+    "landing.partialYyteri": "Tiesääasema, ei METARia",
 } satisfies TranslationCatalog;

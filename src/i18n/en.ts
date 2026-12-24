@@ -573,9 +573,8 @@ export const english = {
     "title.emptyName":
         "An empty name restores the automatically generated name.",
     "landing.dropzones": "Dropzones",
-    "landing.complete":
-        "Comprehensive weather data is available for these dropzones:",
-    "landing.partial": "Partial data is also available for these locations:",
+    "landing.complete": "Full weather data",
+    "landing.partial": "Partial weather data",
     "landing.mapRegion": "Select the DZ location on the map",
     "landing.useLocation": "Use my current location",
     "landing.clear": (label: string) => `Clear ${label}`,
@@ -626,15 +625,10 @@ export const english = {
     "landing.createButton": "Create",
     "landing.savedLocally":
         "The dropzone is saved only in this browser. Share the dropzone by sharing its link.",
-    "landing.partialJamijarvi":
-        "– Jämijärvi. No METAR messages; the observation station is far away.",
-    "landing.partialAlavus":
-        "– Alavus. No METAR messages; a road weather observation station is used.",
-    "landing.partialVesivehmaa":
-        "– Vesivehmaa, Asikkala. METAR messages and forecasts only.",
-    "landing.partialImmola": "– Immola. No METAR messages.",
-    "landing.partialMeripuisto":
-        "– Meripuisto, Helsinki. EFHK observations and METAR messages.",
-    "landing.partialYyteri":
-        "– Yyteri, Pori. No METAR messages; a road weather observation station is used.",
+    "landing.partialJamijarvi": "Distant weather station, no METAR",
+    "landing.partialAlavus": "Road weather station, no METAR",
+    "landing.partialVesivehmaa": "METAR and forecasts only",
+    "landing.partialImmola": "No METAR",
+    "landing.partialMeripuisto": "Uses EFHK weather",
+    "landing.partialYyteri": "Road weather station, no METAR",
 };
