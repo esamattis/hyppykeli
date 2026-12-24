@@ -2,6 +2,7 @@ import { useState } from "preact/hooks";
 import { LanguageSwitch } from "#app/app/LanguageSwitch.tsx";
 import { ThemeToggle } from "#app/app/ThemeToggle.tsx";
 import type { LandingCoordinateSelection } from "#app/landing/api.ts";
+import { Sun } from "#app/landing/artwork/Sun.tsx";
 import { LandingBackdrop } from "#app/landing/backdrop/LandingBackdrop.tsx";
 import { CreateDropzoneForm } from "#app/landing/CreateDropzoneForm.tsx";
 import { Dropzones } from "#app/landing/Dropzones.tsx";
@@ -18,7 +19,10 @@ export function LandingPage() {
             <LandingBackdrop />
             {/* Keep the title and the controls on one row on phones. */}
             <header class="landing-header absolute inset-x-0 top-0 mx-auto flex max-w-[960px] items-center justify-between gap-3 p-4 desktop:px-0 desktop:pt-8">
-                <h1 class="m-0 max-[420px]:text-2xl">Hyppykeli</h1>
+                <h1 class="relative isolate m-0 max-[420px]:text-2xl">
+                    <DaySun />
+                    Hyppykeli
+                </h1>
                 <div class="landing-controls flex items-center gap-2">
                     <LanguageSwitch compact />
                     <ThemeToggle />
@@ -33,5 +37,18 @@ export function LandingPage() {
             </main>
             <Tooltips />
         </div>
+    );
+}
+
+/** Shines behind the title in the light theme. ExitScene has the sunset. */
+function DaySun() {
+    return (
+        <svg
+            class="pointer-events-none absolute top-[14%] left-[8%] -z-10 w-26 -translate-1/2 overflow-visible desktop:w-46 dark:hidden"
+            viewBox="-92 -92 184 184"
+            aria-hidden="true"
+        >
+            <Sun x={0} y={0} />
+        </svg>
     );
 }

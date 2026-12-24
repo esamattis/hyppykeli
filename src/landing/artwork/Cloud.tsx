@@ -35,7 +35,7 @@ export function Cloud({
             />
             {!far && (
                 <path
-                    class="fill-art-cloud"
+                    class="fill-art-cloud dark:fill-art-cloud-far"
                     transform="translate(0 -7)"
                     d={billowPath(billows)}
                 />

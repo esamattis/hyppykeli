@@ -152,6 +152,23 @@ test("the header fits on a narrow phone", async ({ page }) => {
     expect(toggle.y).toBeLessThan(title.y + title.height);
 });
 
+test("the sun is up in the light theme and sets in the dark theme", async ({
+    page,
+}) => {
+    const suns = page.locator(".fill-art-sun:visible");
+
+    await page.emulateMedia({ colorScheme: "light" });
+    await page.goto("/?no_redirect");
+    await expect(suns).toHaveCount(1);
+    const day = await suns.boundingBox();
+
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(suns).toHaveCount(2);
+    const exitSunset = await suns.first().boundingBox();
+
+    expect(exitSunset?.y).toBeGreaterThan(day?.y ?? Infinity);
+});
+
 test("creating a DZ omits empty query parameters", async ({ page }) => {
     await page.goto("/?no_redirect");
 

@@ -143,10 +143,15 @@
     /* Landing page artwork, src/landing/artwork. The sky fades from high to low. */
     --color-art-sky-high: #58acda;
     --color-art-sky-low: #dbf1fb;
-    --color-art-sun: #fff3cf;
+    --color-art-sun: #ffe07a;
+    --color-art-sun-halo: #ffffff;
+    /* Glow above the horizon, drawn only in the dark theme. */
+    --color-art-sunset: #f08c62;
     --color-art-cloud: #ffffff;
     --color-art-cloud-shade: #cfe6f3;
     --color-art-cloud-far: #b4dcf0;
+    /* Desktop sky right below the clouds, fading to the low sky at the ground. */
+    --color-art-sky-below: #b4dcf0;
     /* Nearest clouds on desktop, fading into the sky below them. */
     --color-art-haze: #eef7fc;
     /* Suits, windows and other dark details. */
@@ -220,6 +225,9 @@
         rotate: 360deg;
     }
 }
+
+/* The theme is an attribute, set by headInit.ts, not the system preference. */
+@custom-variant dark (:root[data-theme="dark"] &);
 
 /* Wind controls grow with the same map container as their surroundings. */
 @custom-variant wind-barb-large {
@@ -313,14 +321,16 @@
         --color-cloud-clear: #4b6373;
         --color-cloud-overcast: var(--color-surface-soft);
         --color-cloud-fill: #526c7b;
-        /* The same scenes after sunset. */
-        --color-art-sky-high: #1b3b53;
-        --color-art-sky-low: #4a7690;
-        --color-art-sun: #f4d9b0;
-        --color-art-cloud: #7698ab;
-        --color-art-cloud-shade: #54788d;
-        --color-art-cloud-far: #3b6078;
-        --color-art-haze: #658a9f;
+        /* The same scenes at sunset. The farthest clouds catch the light. */
+        --color-art-sky-high: #1b3449;
+        --color-art-sky-low: #5b6f82;
+        --color-art-sun: #ffc46b;
+        --color-art-sun-halo: var(--color-art-sun);
+        --color-art-cloud: #4d6071;
+        --color-art-cloud-shade: #75686f;
+        --color-art-cloud-far: #a87768;
+        --color-art-sky-below: #415769;
+        --color-art-haze: #3b5163;
         --color-art-ink: #0c1a25;
         --color-art-shell: #e3edf3;
         --color-art-shell-shade: #9db4c2;
@@ -330,11 +340,11 @@
         --color-art-yellow-shade: #b98230;
         --color-art-blue: #3d94c0;
         --color-art-blue-shade: #28688a;
-        --color-art-forest-far: #315668;
-        --color-art-forest-middle: #21414f;
-        --color-art-forest-near: #142a35;
-        --color-art-lake: #5f8ba3;
-        --color-art-field: #35605b;
+        --color-art-forest-far: #42576a;
+        --color-art-forest-middle: #2a4252;
+        --color-art-forest-near: #172b38;
+        --color-art-lake: #82848f;
+        --color-art-field: #36544f;
         --color-backdrop: rgb(0 0 0 / 65%);
         --color-shadow-panel: rgb(0 0 0 / 18%);
         --color-shadow-floating: rgb(0 0 0 / 40%);

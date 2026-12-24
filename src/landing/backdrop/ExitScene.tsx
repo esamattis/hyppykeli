@@ -2,6 +2,7 @@ import { Caravan } from "#app/landing/artwork/Caravan.tsx";
 import { Cloud, CloudBank } from "#app/landing/artwork/Cloud.tsx";
 import { Scene } from "#app/landing/artwork/Scene.tsx";
 import { Skydiver } from "#app/landing/artwork/Skydiver.tsx";
+import { Sun } from "#app/landing/artwork/Sun.tsx";
 import { WingsuitFlyer } from "#app/landing/artwork/WingsuitFlyer.tsx";
 
 /**
@@ -9,11 +10,14 @@ import { WingsuitFlyer } from "#app/landing/artwork/WingsuitFlyer.tsx";
  * farthest and smallest. The wingsuit flyer exits last, after a longer
  * separation, and is still next to the door. The nearest cloud layer has the
  * color of what follows below: the page on phones, haze and sky on desktop.
+ * In the dark theme the sun sinks into them. By day it is behind the page title.
  */
 export function ExitScene() {
     return (
         <>
             <Scene layout="phone">
+                <Sun class="hidden dark:block" x={300} y={172} scale={0.42} />
+
                 <CloudBank
                     class="fill-art-cloud-far"
                     y={215}
@@ -86,6 +90,8 @@ export function ExitScene() {
                 />
             </Scene>
             <Scene layout="desktop">
+                <Sun class="hidden dark:block" x={1060} y={262} scale={0.8} />
+
                 <Cloud x={150} y={230} scale={1} far />
                 <Cloud x={1420} y={210} scale={1.3} far />
                 <Cloud x={-300} y={190} scale={1.4} far />

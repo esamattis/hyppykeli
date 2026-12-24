@@ -1,12 +1,17 @@
 import { Canopy } from "#app/landing/artwork/Canopy.tsx";
 import { Hills, Spruce, Windsock } from "#app/landing/artwork/Ground.tsx";
 import { Scene } from "#app/landing/artwork/Scene.tsx";
+import { Sun, SunReflection } from "#app/landing/artwork/Sun.tsx";
 
-/** The end of the jump: canopies above a landing field by a lake. */
+/**
+ * The end of the jump: canopies above a landing field by a lake. In the dark
+ * theme the sun sets between the hills. By day it is too high to be seen here.
+ */
 export function LandingScene() {
     return (
         <>
             <Scene layout="phone">
+                <Sun class="hidden dark:block" x={155} y={254} scale={0.42} />
                 <PhoneGround />
 
                 <Canopy
@@ -26,6 +31,7 @@ export function LandingScene() {
                 />
             </Scene>
             <Scene layout="desktop">
+                <Sun class="hidden dark:block" x={675} y={374} scale={0.8} />
                 <DesktopGround />
 
                 <Canopy
@@ -102,6 +108,12 @@ function PhoneGround() {
                 width={90}
             />
             <Lake {...PHONE} y={266} />
+            <SunReflection
+                class="hidden dark:block"
+                x={155}
+                y={266}
+                scale={0.42}
+            />
             <Hills
                 {...PHONE}
                 class="fill-art-field"
@@ -109,7 +121,7 @@ function PhoneGround() {
                 height={12}
                 width={250}
             />
-            <Windsock x={166} y={302} scale={0.38} />
+            <Windsock x={200} y={302} scale={0.38} />
             {PHONE_SPRUCES.map(([x, y, scale]) => (
                 <Spruce key={x} x={x} y={y} scale={scale} />
             ))}
@@ -135,6 +147,12 @@ function DesktopGround() {
                 width={190}
             />
             <Lake {...DESKTOP} y={390} />
+            <SunReflection
+                class="hidden dark:block"
+                x={675}
+                y={390}
+                scale={0.8}
+            />
             <Hills
                 {...DESKTOP}
                 class="fill-art-field"
