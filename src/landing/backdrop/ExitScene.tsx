@@ -1,11 +1,13 @@
 import { Caravan } from "#app/landing/artwork/Caravan.tsx";
 import { Cloud, CloudBank } from "#app/landing/artwork/Cloud.tsx";
-import { Drifting, Floating } from "#app/landing/artwork/Motion.tsx";
 import { Scene } from "#app/landing/artwork/Scene.tsx";
 import { Skydiver } from "#app/landing/artwork/Skydiver.tsx";
+import { WingsuitFlyer } from "#app/landing/artwork/WingsuitFlyer.tsx";
 
 /**
- * Jumpers leaving a Caravan above the clouds. The nearest cloud layer has the
+ * Jumpers leaving a Caravan above the clouds. The first ones out are the
+ * farthest and smallest. The wingsuit flyer exits last, after a longer
+ * separation, and is still next to the door. The nearest cloud layer has the
  * color of what follows below: the page on phones, haze and sky on desktop.
  */
 export function ExitScene() {
@@ -25,39 +27,47 @@ export function ExitScene() {
                     billow={64}
                     offset={4}
                 />
-                <Floating>
-                    <Caravan x={24} y={116} scale={0.52} />
-                </Floating>
+
+                <Caravan x={50} y={112} scale={0.46} />
+
+                <WingsuitFlyer
+                    suit="red"
+                    trim="yellow"
+                    x={200}
+                    y={172}
+                    scale={0.33}
+                />
+
                 <Skydiver
                     pose="sit"
                     suit="yellow"
-                    x={206}
-                    y={183}
-                    scale={0.34}
+                    x={264}
+                    y={194}
+                    scale={0.27}
                 />
                 <Skydiver
                     pose="belly"
                     suit="red"
-                    x={246}
-                    y={207}
-                    scale={0.42}
+                    x={291}
+                    y={206}
+                    scale={0.25}
                     rotate={-14}
                 />
                 <Skydiver
                     pose="box"
                     suit="blue"
                     rig="red"
-                    x={292}
-                    y={220}
-                    scale={0.42}
+                    x={317}
+                    y={216}
+                    scale={0.22}
                     rotate={-24}
                 />
                 <Skydiver
                     pose="belly"
                     suit="yellow"
-                    x={342}
-                    y={236}
-                    scale={0.46}
+                    x={341}
+                    y={226}
+                    scale={0.2}
                 />
 
                 <CloudBank
@@ -76,11 +86,10 @@ export function ExitScene() {
                 />
             </Scene>
             <Scene layout="desktop">
-                <Drifting>
-                    <Cloud x={150} y={230} scale={1} far />
-                    <Cloud x={1420} y={210} scale={1.3} far />
-                    <Cloud x={-300} y={190} scale={1.4} far />
-                </Drifting>
+                <Cloud x={150} y={230} scale={1} far />
+                <Cloud x={1420} y={210} scale={1.3} far />
+                <Cloud x={-300} y={190} scale={1.4} far />
+
                 <CloudBank
                     class="fill-art-cloud-far"
                     y={325}
@@ -94,44 +103,48 @@ export function ExitScene() {
                     billow={120}
                     offset={4}
                 />
-                <Floating>
-                    <Caravan x={450} y={140} scale={1.05} />
-                </Floating>
+
+                <Caravan x={526} y={146} scale={0.92} />
+
+                <WingsuitFlyer
+                    suit="red"
+                    trim="yellow"
+                    x={822}
+                    y={262}
+                    scale={0.64}
+                />
+
                 <Skydiver
                     pose="sit"
                     suit="yellow"
-                    x={826}
-                    y={258}
-                    scale={0.62}
+                    x={966}
+                    y={304}
+                    scale={0.49}
                 />
                 <Skydiver
                     pose="belly"
                     suit="red"
-                    x={910}
-                    y={298}
-                    scale={0.72}
+                    x={1023}
+                    y={322}
+                    scale={0.45}
                     rotate={-14}
                 />
-                <Floating delay={2}>
-                    <Skydiver
-                        pose="box"
-                        suit="blue"
-                        rig="red"
-                        x={1010}
-                        y={318}
-                        scale={0.74}
-                        rotate={-24}
-                    />
-                </Floating>
-                <Floating delay={4}>
-                    <Skydiver
-                        pose="belly"
-                        suit="yellow"
-                        x={1112}
-                        y={344}
-                        scale={0.8}
-                    />
-                </Floating>
+                <Skydiver
+                    pose="box"
+                    suit="blue"
+                    rig="red"
+                    x={1077}
+                    y={338}
+                    scale={0.4}
+                    rotate={-24}
+                />
+                <Skydiver
+                    pose="belly"
+                    suit="yellow"
+                    x={1127}
+                    y={352}
+                    scale={0.36}
+                />
 
                 <CloudBank
                     class="fill-art-cloud"

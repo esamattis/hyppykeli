@@ -1,6 +1,5 @@
 import { Canopy } from "#app/landing/artwork/Canopy.tsx";
 import { Hills, Spruce, Windsock } from "#app/landing/artwork/Ground.tsx";
-import { Floating } from "#app/landing/artwork/Motion.tsx";
 import { Scene } from "#app/landing/artwork/Scene.tsx";
 
 /** The end of the jump: canopies above a landing field by a lake. */
@@ -9,45 +8,41 @@ export function LandingScene() {
         <>
             <Scene layout="phone">
                 <PhoneGround />
-                <Floating delay={2}>
-                    <Canopy
-                        colors={["red", "red", "yellow"]}
-                        x={240}
-                        y={190}
-                        scale={0.8}
-                        rotate={-5}
-                    />
-                </Floating>
-                <Floating delay={4}>
-                    <Canopy
-                        colors={["shell", "yellow"]}
-                        x={90}
-                        y={206}
-                        scale={0.48}
-                        rotate={7}
-                    />
-                </Floating>
+
+                <Canopy
+                    colors={["red", "red", "yellow"]}
+                    x={240}
+                    y={190}
+                    scale={0.8}
+                    rotate={-5}
+                />
+
+                <Canopy
+                    colors={["shell", "yellow"]}
+                    x={90}
+                    y={206}
+                    scale={0.48}
+                    rotate={7}
+                />
             </Scene>
             <Scene layout="desktop">
                 <DesktopGround />
-                <Floating delay={2}>
-                    <Canopy
-                        colors={["red", "red", "yellow"]}
-                        x={820}
-                        y={270}
-                        scale={1.1}
-                        rotate={-5}
-                    />
-                </Floating>
-                <Floating delay={4}>
-                    <Canopy
-                        colors={["shell", "yellow"]}
-                        x={560}
-                        y={300}
-                        scale={0.7}
-                        rotate={7}
-                    />
-                </Floating>
+
+                <Canopy
+                    colors={["red", "red", "yellow"]}
+                    x={820}
+                    y={270}
+                    scale={1.1}
+                    rotate={-5}
+                />
+
+                <Canopy
+                    colors={["shell", "yellow"]}
+                    x={560}
+                    y={300}
+                    scale={0.7}
+                    rotate={7}
+                />
             </Scene>
         </>
     );

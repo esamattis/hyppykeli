@@ -4,89 +4,76 @@ import {
 } from "#app/landing/artwork/types.ts";
 
 /**
- * Cessna 208 Caravan seen from its left side and slightly below, nose to the
- * left. The jump door is on the left side behind the wing, so jumpers
- * trail away from it to the right.
+ * Cessna 208 Caravan seen from its left side and slightly below, flying to the
+ * left and a little towards the viewer, so it gets smaller towards the tail.
+ * The jump door is on the left side behind the wing, so jumpers trail away from
+ * it to the right and into the distance.
  */
 export function Caravan(props: Placement) {
     return (
         <g transform={placementTransform(props)}>
             <LandingGear />
 
-            {/* Cargo pod and fuselage */}
-            <path
-                class="fill-art-shell-shade"
-                d="M84 98H330C326 111 312 117 292 117H122C102 117 90 110 84 98Z"
-            />
+            {/* Fuselage */}
             <path
                 class="fill-art-shell"
-                d="M14 82C15 72 24 68 40 66L110 57 136 36C165 32 300 31 344 36L440 47 470 51C477 54 476 62 468 65L356 98C346 102 334 104 320 104H62C36 103 17 95 14 82Z"
+                d="M13.9 81.9C14.9 72 23.7 68 39.1 66.1L103.2 57.8 125.7 38.6C150.1 35.4 254.2 36.9 285.1 41.8L348.1 51.8 366.6 55.2C370.9 57.6 370.3 63.8 365.4 66.1L293.3 93.1C286.5 96.5 278.2 98.3 268.5 98.5L59.8 102.8C35.2 102.3 16.8 94.7 13.9 81.9Z"
             />
             <path
                 class="fill-art-shell-shade"
-                d="M17 90C70 96 270 96 352 86L474 58C474 61 472 64 468 65L356 98C346 102 334 104 320 104H62C40 103 24 98 17 90Z"
+                d="M16.8 89.8C67.2 95 232.4 92.4 290.6 83.2L369 60.7C369 63 367.8 65.3 365.4 66.1L293.3 93.1C286.5 96.5 278.2 98.3 268.5 98.5L59.8 102.8C39.1 102.2 23.7 97.6 16.8 89.8Z"
             />
             <path
                 class="fill-art-red"
-                d="M14 80C90 84 280 84 350 74L475 54 474 60 352 87C270 97 70 97 17 90 15 87 14 84 14 80Z"
+                d="M13.9 79.9C85.4 83.3 239.7 82 289.3 73.3L369.6 57.5 369 62.2 290.6 84C232.4 93.2 67.2 95.9 16.8 89.8 14.9 86.8 13.9 83.9 13.9 79.9Z"
             />
 
             {/* Fin */}
             <path
                 class="fill-art-red"
-                d="M372 38C406 37 422 20 435-12 438-18 442-20 448-20H469C473-20 474-18 474-14L471 52 440 51 372 40Z"
+                d="M304.1 43.8C326.5 43.5 336.7 30.1 345 5 346.8 0.3 349.4 -1.1 353.1 -0.9L366 -0.2C368.4 -0.1 369 1.5 369 4.6L367.2 56 348.1 55 304.1 45.5Z"
             />
             <path
                 class="fill-none stroke-art-red-shade stroke-2"
-                d="M456-20 450 48"
+                d="M358 -0.7 354.3 52.7"
             />
 
             {/* Cockpit and cabin windows */}
             <path
                 class="fill-art-ink"
-                d="M114 57 138 38 150 37V60L116 62ZM155 37H172V60H155Z"
+                d="M106.7 57.8 127.4 40.4 137.6 39.7L137.6 60.8L108.5 62.5ZM141.8 39.8L155.9 40.1L155.9 60.9L141.8 60.9Z"
             />
-            {[181, 200, 219, 238, 257, 276].map((x) => (
-                <rect
-                    key={x}
-                    class="fill-art-ink"
-                    x={x}
-                    y="41"
-                    width="12"
-                    height="17"
-                    rx="4"
-                />
-            ))}
-            <rect
+            <path
                 class="fill-art-ink"
-                x="302"
-                y="41"
-                width="40"
-                height="53"
-                rx="4"
+                d="M166.5 43.9L169.8 44Q173 44 173 47.6L173 55.7Q173 59.2 169.8 59.2L166.5 59.2Q163.3 59.2 163.3 55.6L163.3 47.4Q163.3 43.8 166.5 43.9ZM181.8 44.2L184.9 44.2Q188.1 44.3 188.1 47.8L188.1 55.8Q188.1 59.4 184.9 59.3L181.8 59.3Q178.6 59.3 178.6 55.7L178.6 47.7Q178.6 44.1 181.8 44.2ZM196.7 44.4L199.8 44.5Q202.9 44.5 202.9 48L202.9 55.9Q202.9 59.5 199.8 59.4L196.7 59.4Q193.6 59.4 193.6 55.9L193.6 47.9Q193.6 44.4 196.7 44.4ZM211.3 44.7L214.4 44.7Q217.4 44.8 217.4 48.3L217.4 56.1Q217.4 59.6 214.4 59.5L211.3 59.5Q208.3 59.5 208.3 56L208.3 48.1Q208.3 44.6 211.3 44.7ZM225.7 44.9L228.6 45Q231.6 45 231.6 48.5L231.6 56.2Q231.6 59.7 228.6 59.6L225.7 59.6Q222.7 59.6 222.7 56.1L222.7 48.3Q222.7 44.9 225.7 44.9ZM239.7 45.2L242.7 45.2Q245.6 45.3 245.6 48.7L245.6 56.4Q245.6 59.8 242.7 59.7L239.7 59.7Q236.8 59.7 236.8 56.3L236.8 48.6Q236.8 45.1 239.7 45.2Z"
+            />
+            {/* Jump door */}
+            <path
+                class="fill-art-ink"
+                d="M258.5 45.5L281 45.9Q283.8 45.9 283.8 49.3L283.8 86.6Q283.8 89.9 281 90L258.5 90.3Q255.7 90.3 255.7 86.9L255.7 48.8Q255.7 45.4 258.5 45.5Z"
             />
 
             {/* Near tailplane, strut and wing, all seen from below */}
             <path
                 class="fill-art-shell-shade"
-                d="M422 53 452 22C454 20 456 19 459 19H471C474 19 475 21 474 24L468 55Z"
+                d="M336.7 56.4 355.6 32.2C356.8 30.7 358 30 359.9 30L367.2 30.2C369 30.3 369.6 31.9 369 34.2L365.4 58.3Z"
             />
             <path
                 class="stroke-art-shell-shade stroke-5"
-                d="M166 100 218-4"
+                d="M151 97.3 192.8 4.6"
                 stroke-linecap="round"
             />
             <path
                 class="fill-art-shell-shade"
-                d="M136 38 232-48C236-52 240-53 246-53H272C279-53 281-49 278-43L212 39Z"
+                d="M125.7 40.4 203.7 -33.6C206.7 -36.9 209.8 -37.5 214.4 -37.2L233.8 -35.7C239 -35.4 240.5 -31.8 238.3 -26.8L188.1 42.5Z"
             />
             <path
                 class="fill-art-shell"
-                d="M136 38 232-48C236-52 240-53 246-53H253L154 38Z"
+                d="M125.7 40.4 203.7 -33.6C206.7 -36.9 209.8 -37.5 214.4 -37.2L219.7 -36.8L141 40.7Z"
             />
             <path
                 class="fill-art-red"
-                d="M216-34 232-48C236-52 240-53 246-53H272C279-53 281-49 278-43L271-34Z"
+                d="M191.2 -22.1 203.7 -33.6C206.7 -36.9 209.8 -37.5 214.4 -37.2L233.8 -35.7C239 -35.4 240.5 -31.8 238.3 -26.8L233.1 -19.5Z"
             />
 
             {/* Propeller */}
@@ -99,7 +86,7 @@ export function Caravan(props: Placement) {
             />
             <path
                 class="fill-art-ink"
-                d="M16 72C6 74 1 79 0 82 2 86 8 90 16 91Z"
+                d="M15.8 72C6 74 1 79 0 82 2 86 8 89.9 15.8 90.8Z"
             />
         </g>
     );
@@ -109,14 +96,19 @@ function LandingGear() {
     return (
         <>
             <g class="fill-none stroke-art-shell-shade stroke-5">
-                <path d="M66 98 60 128M206 108 196 134M190 108 176 138" />
+                <path d="M63.5 96.9 57.9 126M183.3 96.7 175.4 127.3M170.6 96.9 159.2 131.5" />
             </g>
             <g class="fill-art-ink">
-                <circle cx="176" cy="140" r="8" />
-                <circle cx="60" cy="130" r="8" />
-                <circle cx="196" cy="137" r="10" />
+                <circle cx="159.2" cy="133.3" r="7.2" />
+                <circle cx="57.9" cy="127.9" r="7.7" />
+                <circle cx="175.4" cy="129.9" r="8.9" />
             </g>
-            <circle class="fill-art-shell-shade" cx="196" cy="137" r="4" />
+            <circle
+                class="fill-art-shell-shade"
+                cx="175.4"
+                cy="129.9"
+                r="3.6"
+            />
         </>
     );
 }

@@ -1,39 +1,39 @@
-import type { ComponentChildren } from "preact";
+import type { ComponentChildren, ComponentProps } from "preact";
 import { Canopy } from "#app/landing/artwork/Canopy.tsx";
 import { Cloud } from "#app/landing/artwork/Cloud.tsx";
-import { Floating } from "#app/landing/artwork/Motion.tsx";
 import { Skydiver } from "#app/landing/artwork/Skydiver.tsx";
-import { WingsuitFlyer } from "#app/landing/artwork/WingsuitFlyer.tsx";
+import { WingsuitFromAbove } from "#app/landing/artwork/WingsuitFromAbove.tsx";
 import { cn } from "#app/shared/cn.ts";
 
 const EXIT_ALTITUDE = 4000;
-const ALTITUDE_MARKS = [3000, 2000, 1000];
+
+/** An angle jump, loosely spread like in a photo taken beside the group. */
+const ANGLE_GROUP: ComponentProps<typeof Skydiver>[] = [
+    { pose: "angle", suit: "blue", rig: "red", x: 60, y: -38, rotate: -14 },
+    { pose: "angle", suit: "yellow", x: 12, y: -26, rotate: -4 },
+    { pose: "angle", suit: "red", x: 34, y: -4, rotate: 4 },
+    { pose: "angle", suit: "blue", rig: "yellow", x: -68, y: -16, rotate: 8 },
+    { pose: "angle", suit: "yellow", rig: "red", x: -28, y: 0, rotate: -6 },
+    { pose: "angle", suit: "red", x: -38, y: 38, rotate: 10 },
+    { pose: "angle", suit: "blue", rig: "red", x: 64, y: 36, rotate: 6 },
+];
 
 /** Freefall and canopy flight beside the card, on screens with room for them. */
 export function DescentMargins() {
     return (
-        <div class="absolute inset-0 hidden min-[1280px]:block">
-            {ALTITUDE_MARKS.map((altitude) => (
-                <AltitudeMark key={altitude} altitude={altitude} />
-            ))}
-
+        <div class="absolute inset-0 hidden min-[1440px]:block">
             <Figure side="right" altitude={3050}>
-                <Skydiver
-                    pose="box"
-                    suit="blue"
-                    rig="red"
-                    x={0}
-                    y={0}
-                    rotate={18}
-                />
+                {ANGLE_GROUP.map((jumper) => (
+                    <Skydiver key={jumper.x} {...jumper} scale={0.34} />
+                ))}
             </Figure>
             <Figure side="left" altitude={2600}>
-                <WingsuitFlyer
+                <WingsuitFromAbove
                     suit="red"
                     trim="yellow"
                     x={0}
                     y={0}
-                    rotate={40}
+                    rotate={140}
                     foreshorten={0.9}
                 />
             </Figure>
@@ -61,18 +61,6 @@ function topAt(altitude: number) {
     return `${4 + fallen * 86}%`;
 }
 
-function AltitudeMark({ altitude }: { altitude: number }) {
-    return (
-        <div
-            class="absolute left-0 flex items-center gap-2 text-sm font-semibold text-text"
-            style={{ top: topAt(altitude) }}
-        >
-            <span class="h-0.5 w-6 bg-text" />
-            {altitude} m
-        </div>
-    );
-}
-
 /** Centered between the 960px wide card and the edge of the window. */
 function Figure({
     side,
@@ -86,7 +74,7 @@ function Figure({
     return (
         <svg
             class={cn(
-                "absolute w-32 overflow-visible min-[1400px]:w-40",
+                "absolute w-40 overflow-visible",
                 side === "left"
                     ? "left-[calc(25%-15rem)] -translate-x-1/2"
                     : "right-[calc(25%-15rem)] translate-x-1/2",
@@ -94,7 +82,7 @@ function Figure({
             style={{ top: topAt(altitude) }}
             viewBox="-90 -90 180 180"
         >
-            <Floating delay={altitude / 700}>{children}</Floating>
+            {children}
         </svg>
     );
 }

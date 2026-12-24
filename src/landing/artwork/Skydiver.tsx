@@ -1,4 +1,5 @@
 import type { JSX } from "preact";
+import { Helmet } from "#app/landing/artwork/Helmet.tsx";
 import {
     FILL,
     placementTransform,
@@ -7,7 +8,7 @@ import {
     type Placement,
 } from "#app/landing/artwork/types.ts";
 
-export type SkydiverPose = "belly" | "box" | "sit" | "track";
+export type SkydiverPose = "angle" | "belly" | "box" | "sit" | "track";
 
 interface PoseDrawing {
     /** Arms and legs behind the body. */
@@ -22,6 +23,15 @@ interface PoseDrawing {
 
 /** Every pose is centered on the origin and about 100 units long. */
 const POSES: Record<SkydiverPose, PoseDrawing> = {
+    // From the side: steep angle flight, head first down to the left.
+    angle: {
+        farLimbs: "M-10 16 10 24 22 10M8-8 10-34 26-54",
+        nearLimbs: "M-13 12-34 6-42-14M9-8 32-18 48-40",
+        torso: "M-12 15 8-8",
+        rig: <path d="M-27 6-10-15Q-6-19-2-15L4-9-17 15Z" />,
+        head: { x: -22, y: 32 },
+        facing: -50,
+    },
     // From the side: arched, falling flat and facing left.
     belly: {
         farLimbs: "M-14 0-30-12-44-26M20 2 38-2 46-24",
@@ -90,15 +100,7 @@ export function Skydiver({
                 class={`fill-none stroke-20 ${STROKE[suit]}`}
                 d={drawing.torso}
             />
-            <g
-                transform={`translate(${head.x} ${head.y}) rotate(${drawing.facing})`}
-            >
-                <circle class="fill-art-shell" r="10.5" />
-                <path
-                    class="fill-art-ink"
-                    d="M-10-3.5Q-3-5-2 0T-7 8Q-11 4-10-3.5Z"
-                />
-            </g>
+            <Helmet x={head.x} y={head.y} facing={drawing.facing} />
         </g>
     );
 }

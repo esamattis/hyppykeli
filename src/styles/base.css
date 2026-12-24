@@ -22,9 +22,6 @@
         compass-bounce 1.2s ease-in-out infinite,
         compass-spin 2s linear infinite;
 
-    --animate-art-float: art-float 7s ease-in-out infinite;
-    --animate-art-drift: art-drift 40s ease-in-out infinite alternate;
-
     --font-sans:
         "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, Arial,
         sans-serif;
@@ -221,23 +218,6 @@
 @keyframes compass-spin {
     to {
         rotate: 360deg;
-    }
-}
-
-/* Landing page artwork. The units are those of the drawing. */
-@keyframes art-float {
-    0%,
-    100% {
-        translate: 0 0;
-    }
-    50% {
-        translate: 0 -7px;
-    }
-}
-
-@keyframes art-drift {
-    to {
-        translate: 60px 0;
     }
 }
 
