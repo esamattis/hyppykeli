@@ -4,6 +4,7 @@ import { t } from "#app/i18n/index.ts";
 import { updateWeatherData, weatherSettingsKey } from "#app/weather/refresh.ts";
 import { HOVERED_OBSERVATION, NAME, addError } from "#app/weather/state.ts";
 import { MENU_OPEN } from "#app/app/menuState.ts";
+import { startRememberingDropzone } from "#app/state/previousDropzone.ts";
 import { QUERY_PARAMS, navigateQs } from "#app/state/query.ts";
 import { saveCurrentDz } from "#app/state/savedDropzones.ts";
 import { startLanguage } from "#app/i18n/language.ts";
@@ -214,6 +215,7 @@ export function startApp() {
     startChartHoverReset();
     startWeatherUpdates();
     startRequestedSave();
+    startRememberingDropzone();
     startWeatherRefresh();
     startDocumentTitle();
     startMenuDismissal();

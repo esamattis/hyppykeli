@@ -13,6 +13,10 @@ import { t } from "#app/i18n/index.ts";
 import { NAME } from "#app/weather/state.ts";
 import { MENU_OPEN } from "#app/app/menuState.ts";
 import {
+    forgetPreviousDropzone,
+    rememberPreviousDropzone,
+} from "#app/state/previousDropzone.ts";
+import {
     SAVED_DZs,
     removeSavedDz,
     saveCurrentDz,
@@ -36,7 +40,7 @@ const OTHER_DZs = [...completeDropzones, ...partialDropzones].sort((a, b) =>
 
 function savePreviousDz(e: MouseEvent) {
     if (e.target instanceof HTMLAnchorElement) {
-        localStorage.setItem("previous_dz", e.target.textContent?.trim() ?? "");
+        rememberPreviousDropzone(e.target.textContent?.trim() ?? "");
     }
 }
 
@@ -212,6 +216,7 @@ export function SideMenu({
                 <a
                     class="menu-home grid min-h-14 w-[calc((100%-(--spacing(2.5)))/2)] place-items-center rounded-sm border border-border bg-surface-soft px-3.5 text-xs font-semibold text-primary no-underline transition-[background-color] duration-150 hover:bg-surface-hover"
                     href="/?no_redirect=1"
+                    onClick={forgetPreviousDropzone}
                 >
                     {t("menu.home")}
                 </a>

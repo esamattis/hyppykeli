@@ -3,17 +3,20 @@ import {
     dropzoneHref,
     partialDropzones,
 } from "#app/dropzones.ts";
+import {
+    forgetPreviousDropzone,
+    readPreviousDropzone,
+} from "#app/state/previousDropzone.ts";
 import { removeNullish } from "#app/shared/values.ts";
 import { readStoredDropzones } from "#app/state/storedDropzones.ts";
 
 export function redirectToDz() {
     const params = new URLSearchParams(window.location.search);
 
-    const redirectName =
-        params.get("dz") ?? localStorage.getItem("previous_dz");
+    const redirectName = params.get("dz") ?? readPreviousDropzone();
 
     if (params.has("no_redirect")) {
-        localStorage.removeItem("previous_dz");
+        forgetPreviousDropzone();
         params.delete("no_redirect");
         history.replaceState(null, "", `?${params}`);
         return;

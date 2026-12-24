@@ -106,12 +106,6 @@ async function fetchFmiStation(
     startTime: Date,
     options: RefreshOptions,
 ) {
-    const selectedName =
-        QUERY_PARAMS.value.name?.trim() || QUERY_PARAMS.value.icaocode?.trim();
-    if (selectedName) {
-        localStorage.setItem("previous_dz", selectedName);
-    }
-
     try {
         const station = await fetchFmiObservations(fmisid, {
             ...requestOptions(options),
