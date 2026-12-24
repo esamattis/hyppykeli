@@ -92,23 +92,42 @@ export function Caravan(props: Placement) {
     );
 }
 
+/** Drawn before the fuselage, which covers the upper ends of the legs. */
 function LandingGear() {
     return (
         <>
-            <g class="fill-none stroke-art-shell-shade stroke-5">
-                <path d="M63.5 96.9 57.9 126M183.3 96.7 175.4 127.3M170.6 96.9 159.2 131.5" />
-            </g>
-            <g class="fill-art-ink">
-                <circle cx="159.2" cy="133.3" r="7.2" />
-                <circle cx="57.9" cy="127.9" r="7.7" />
-                <circle cx="175.4" cy="129.9" r="8.9" />
-            </g>
-            <circle
+            {/* Far main wheel, with its leg on the side facing the viewer */}
+            <Tyre x={150} y={130} radius={7} />
+            <path
                 class="fill-art-shell-shade"
-                cx="175.4"
-                cy="129.9"
-                r="3.6"
+                d="M157 94 168 94 152.2 131.2A2.4 2.4 0 0 1 147.8 129.2Z"
             />
+
+            {/* Nose wheel, held by a fork */}
+            <Tyre x={57} y={127.5} radius={7.6} />
+            <path
+                class="fill-art-shell-shade"
+                d="M59.5 94 67 94 64.2 115.5 59.4 128.1A2.5 2.5 0 0 1 54.6 126.7L57.4 114.5Z"
+            />
+
+            {/* Near main wheel, which hides the lower end of its leg */}
+            <path
+                class="fill-art-shell-shade"
+                d="M173 94 191 94 186.5 128 179.5 128Z"
+            />
+            <Tyre x={183} y={128.5} radius={9.4} />
+            <circle class="fill-art-shell-shade" cx="183" cy="128.5" r="4.2" />
         </>
+    );
+}
+
+function Tyre(props: { x: number; y: number; radius: number }) {
+    return (
+        <circle
+            class="fill-art-ink"
+            cx={props.x}
+            cy={props.y}
+            r={props.radius}
+        />
     );
 }
