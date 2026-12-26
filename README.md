@@ -1,25 +1,41 @@
 # [hyppykeli.fi](https://hyppykeli.fi)
 
-Vanha hyppykeli.fi mätäni. Tässä on uusi (2024) joka ehkä toimii paremmin.
+Skydiving weather app. Weather data is fetched directly from the browser (FMI,
+Open-Meteo, Digitraffic, and Flyk) with no backend.
 
-Säädata haetaan suoraan CORssilla Ilmatieteen laitoksen APIsta ilman varsinaista backendiä.
+## Development
 
-Asenna riippuvuudet komennolla `mise exec -- pnpm install` ja käynnistä
-kehityspalvelin komennolla `mise exec -- pnpm run dev`. Muutokset `src`
-hakemistossa näkyvät heti selaimessa.
+Node and pnpm are managed with [mise](https://mise.jdx.dev/). Install
+dependencies and start the dev server:
 
-Deploy tuotantoon: katso [deploy-to-production](.agents/skills/deploy-to-production/SKILL.md).
+```sh
+mise exec -- pnpm install
+mise exec -- pnpm run dev
+```
 
-PR:t tervetulleita
+Production deploy: see [deploy-to-production](.agents/skills/deploy-to-production/SKILL.md).
 
-Tää on TypeScriptillä, [Preactilla](https://preactjs.com/) ja
-[Vitellä](https://vite.dev/) toteutettu appi. Etusivu renderöidään buildissa valmiiksi
-HTML:ksi hakukoneita varten. Graaffeja piirretään [Chart.js v4](https://www.chartjs.org/):lla
-ja kartta [Leafletillä](https://leafletjs.com/). Ei oteta enempää kirjastoja mukaan ylläpito taakan välttämiseksi.
+PRs are welcome.
 
-Playwright-testit: asenna Chromium komennolla
-`mise exec -- pnpm exec playwright install chromium` ja aja testit komennolla
-`mise exec -- pnpm test`. Testit käynnistävät omat palvelimensa portteihin 8491 ja
-8492 ja testaavat työpöytä- ja mobiilinäkymät sekä tuotantobuildin.
-Ulkoiset pyynnöt estetään. Jäljitys on oletuksena pois päältä. Sen voi ottaa
-käyttöön komennolla `mise exec -- pnpm run test:e2e --trace=on`.
+## Tech
+
+- TypeScript, [Preact](https://preactjs.com/) (`@preact/signals`),
+  [Tailwind CSS v4](https://tailwindcss.com/), and [Vite](https://vite.dev/)
+  (landing page prerendered at build time)
+- [Chart.js v4](https://www.chartjs.org/) for charts,
+  [Leaflet](https://leafletjs.com/) for the map, and [Zod](https://zod.dev/)
+  (`zod/mini`) for external data validation
+- [Oxc](https://oxc.rs/) (`oxlint`, `oxfmt`) and [Playwright](https://playwright.dev/)
+
+## Tests
+
+Install Chromium once with `mise exec -- pnpm exec playwright install chromium`,
+then run formatting, linting, type checking, and Playwright tests:
+
+```sh
+mise exec -- pnpm test
+```
+
+Playwright starts its own servers on ports 8491 and 8492 (desktop, mobile, and
+production build) and blocks external requests. Enable tracing with
+`mise exec -- pnpm run test:e2e --trace=on`.
