@@ -26,7 +26,7 @@ import {
     PointElement,
     Tooltip,
 } from "chart.js";
-import { viewClass } from "#app/state/mobileView.ts";
+import { isViewShown } from "#app/state/mobileView.ts";
 import { useEffect, useRef } from "preact/hooks";
 import type { WeatherData } from "#app/weather/types.ts";
 import type { Signal } from "@preact/signals";
@@ -249,8 +249,16 @@ function updateCharts(
     }
 }
 
+/**
+ * On mobile a card fills the space between the page title and the bottom bar, so
+ * that a whole chart is visible at once. 8rem covers the title and the margins.
+ */
+const CARD =
+    "Graph max-desktop:flex max-desktop:h-[clamp(350px,calc(100svh-var(--bottom-bar-height)-8rem),720px)] max-desktop:flex-col";
+
+/** On mobile the chart takes what the heading and legend leave of the card. */
 const CHART =
-    "chart relative h-[clamp(350px,70vh,600px)] rounded-sm bg-surface";
+    "chart relative rounded-sm bg-surface max-desktop:min-h-0 max-desktop:flex-1 desktop:h-[clamp(350px,70vh,600px)]";
 
 function GraphLegend({ forecast }: { forecast: boolean }) {
     const labels = [
@@ -335,9 +343,12 @@ export function Graph(props: {
                 <div
                     id="observations-graph"
                     class={cn(
-                        "Graph [grid-area:observations-graph]",
+                        CARD,
+                        "[grid-area:observations-graph]",
                         PANEL,
-                        viewClass("charts"),
+                        isViewShown("charts")
+                            ? undefined
+                            : "max-desktop:hidden",
                     )}
                 >
                     <div class="chart-heading mb-3.5 flex items-start justify-between gap-3">
@@ -362,9 +373,10 @@ export function Graph(props: {
             <div
                 id="forecasts-graph"
                 class={cn(
-                    "Graph [grid-area:forecasts-graph]",
+                    CARD,
+                    "[grid-area:forecasts-graph]",
                     PANEL,
-                    viewClass("charts"),
+                    isViewShown("charts") ? undefined : "max-desktop:hidden",
                 )}
                 style={
                     HAS_WIND_OBSERVATIONS.value ? "" : "grid-column-start: 1"

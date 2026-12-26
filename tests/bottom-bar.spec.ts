@@ -192,3 +192,32 @@ test("opening the charts draws them in place without an animation", async ({
     });
     expect(frames).toBe(1);
 });
+
+test("a whole chart fits between the title and the bottom bar", async ({
+    page,
+    isMobile,
+}) => {
+    test.skip(!isMobile, "Desktop shows the charts side by side");
+    await page.goto(
+        `${PATH}&view=charts&MANUAL_ground_obs=6,3,194,5;8,4,193,15`,
+    );
+    const card = page.locator("#observations-graph");
+
+    for (const height of [640, 740, 915]) {
+        await page.setViewportSize({ width: 360, height });
+        // The manual mode banner above the title is not there normally.
+        await page
+            .locator(".page-header")
+            .evaluate((header) => header.scrollIntoView());
+        const bounds = await card.boundingBox();
+        const bar = await page.locator(".bottom-bar").boundingBox();
+        const legend = await card.locator(".chart-legend").boundingBox();
+        const canvas = await card.locator("canvas").boundingBox();
+
+        const gap = bar.y - (bounds.y + bounds.height);
+        expect(gap).toBeGreaterThanOrEqual(0);
+        expect(gap).toBeLessThan(100);
+        expect(legend.y + legend.height).toBeLessThan(bounds.y + bounds.height);
+        expect(canvas.height).toBeGreaterThan(280);
+    }
+});
