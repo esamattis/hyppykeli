@@ -1,4 +1,5 @@
 import type { Page } from "@playwright/test";
+import { openMobileView } from "./mobile-view.ts";
 import {
     readMapQuery,
     writeMapQuery,
@@ -9,6 +10,11 @@ import { test, expect } from "@playwright/test";
 test.beforeEach(async ({ page }) => {
     await installMapQueryHelpers(page);
 });
+
+// The same button opens the full window on desktop and the full screen on mobile.
+const EXPAND_MAP =
+    /^(Laajenna Hyppylinja koko ikkunaan|Siirry koko näytön tilaan)$/;
+const RESTORE_MAP = /^(Palauta Hyppylinja|Poistu koko näytön tilasta)$/;
 
 const manualPath =
     "/dz/?fmisid=137208&icaocode=EFJY&MANUAL_ground_obs=6.4%2C3.5%2C194%2C4.8%3B6.2%2C3.7%2C193%2C14.8%3B6.1%2C4%2C194%2C24.8%3B4%2C2.8%2C200%2C34.8%3B4.4%2C2.6%2C201%2C44.8%3B4.7%2C2.9%2C199%2C54.8&MANUAL_metar=METAR+EFJY+040720Z+AUTO+19007KT+160V220+9999+-SHRA+OVC005+%2F%2F%2F%2F%2F%2FCB+11%2F11+Q1014%3D";
@@ -241,6 +247,11 @@ async function mapPoint(page, coordinates) {
     }, coordinates);
 }
 
+/** The coordinates of an SVG path. */
+function pathNumbers(path: string) {
+    return (path.match(/-?[\d.]+/g) ?? []).map(Number);
+}
+
 const directionControls = {
     drag: "Kierrä vetämällä",
     intoWind: "Käännä valittuun tuuleen",
@@ -348,6 +359,7 @@ test.beforeEach(async ({ page, baseURL }) => {
 test("cloud source help opens METAR and Open-Meteo explanations", async ({
     page,
 }) => {
+    await openMobileView(page, "clouds");
     const card = page.locator("#clouds");
     await card.getByRole("button", { name: "METAR-sanoma" }).click();
     const metarDialog = card.getByRole("dialog");
@@ -408,6 +420,7 @@ test("zero-height wind selection prefers observations and falls back to the fore
 test("satellite toggle switches tiles and attribution without changing the view", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await setUniformFreefallWind(page);
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -1059,7 +1072,7 @@ test("FMI takes priority over a configured Fintraffic station and supplies coord
         .not.toBeNull();
     expect(roadRequests).toBe(0);
 
-    await page.goto("/dz/?fmisid=101191&lat=60.91&lon=26.95");
+    await page.goto("/dz/?fmisid=101191&lat=60.91&lon=26.95&view=jump-run");
     const stationMarker = page.getByRole("button", {
         name: "FMI sääasema - Kouvola Utti lentoasema",
         exact: true,
@@ -1143,7 +1156,7 @@ test("Fintraffic station supplies observations and fallback coordinates", async 
     const callout = page.locator("#dropzone-map .weather-station-callout");
     await expect(callout).toHaveCount(0);
 
-    await page.goto("/dz/?roadsid=5004&lat=60.21&lon=24.91");
+    await page.goto("/dz/?roadsid=5004&lat=60.21&lon=24.91&view=jump-run");
     const stationMarker = page.getByRole("button", {
         name: "Fintraffic sääasema - Tieasema",
         exact: true,
@@ -1170,29 +1183,9 @@ test("Fintraffic station supplies observations and fallback coordinates", async 
     });
     expect(locations).toEqual({ landing: "60.21,24.91", station: "60.2,24.9" });
 
-    await expect(page.locator("#info")).toContainText(
-        /Havaintotiedot haettu havaintoasemalta Tieasema \(Digitraffic\)\.\s+Etäisyys havaintoasemalle 1\.2 km\.\s+Ennuste on tehty alueelle/,
-    );
-    const stationLink = page.locator("#info").getByRole("link", {
-        name: "Tieasema (Digitraffic)",
-        exact: true,
-    });
-    await expect(stationLink).toHaveAttribute("href", "#dropzone-map");
     await page.evaluate(async () => {
         const { Map, Marker } = await import("/tests/browser/leaflet.ts");
         window.stationNavigationEvents = [];
-        document
-            .querySelector("#info a[href='#dropzone-map']")
-            .addEventListener(
-                "click",
-                () => {
-                    window.stationNavigationEvents = [];
-                },
-                { capture: true },
-            );
-        document.addEventListener("scrollend", () => {
-            window.stationNavigationEvents.push("scrollend");
-        });
         const flyTo = Map.prototype.flyTo;
         const fire = Map.prototype.fire;
         Map.prototype.fire = function (type, ...args) {
@@ -1211,35 +1204,6 @@ test("Fintraffic station supplies observations and fallback coordinates", async 
             return flyTo.apply(this, args);
         };
     });
-    await stationLink.click();
-    await expect
-        .poll(() => {
-            const params = new URL(page.url()).searchParams;
-            return {
-                lat: Number(params.get("map_center_lat")),
-                lng: Number(params.get("map_center_lon")),
-                zoom: Number(params.get("map_zoom")),
-            };
-        })
-        .toEqual({ lat: 60.2, lng: 24.9, zoom: 15 });
-    await expect(callout).toBeVisible();
-    const events = await page.evaluate(() => window.stationNavigationEvents);
-    expect(events.indexOf("scrollend")).toBeGreaterThanOrEqual(0);
-    expect(events.indexOf("flyTo")).toBeGreaterThan(
-        events.indexOf("scrollend"),
-    );
-    expect(events.indexOf("moveend")).toBeGreaterThan(events.indexOf("flyTo"));
-    expect(events.indexOf("openPopup")).toBeGreaterThan(
-        events.indexOf("moveend"),
-    );
-    await expect
-        .poll(() =>
-            page.locator("#dropzone-map .dz-map").evaluate((element) => {
-                const bounds = element.getBoundingClientRect();
-                return bounds.top < innerHeight && bounds.bottom > 0;
-            }),
-        )
-        .toBe(true);
     await callout.getByRole("button", { name: "Close popup" }).click();
     await centerMapOn(page, { lat: 60.21, lng: 24.91 });
     const stationButton = page
@@ -1277,12 +1241,15 @@ test("Fintraffic station supplies observations and fallback coordinates", async 
     await expect
         .poll(() => {
             const params = new URL(page.url()).searchParams;
-            return [
-                Number(params.get("map_center_lat")),
-                Number(params.get("map_center_lon")),
-            ];
+            // A map with an odd height is centered half a pixel off.
+            return ["map_center_lat", "map_center_lon"].map((key) =>
+                Number(Number(params.get(key)).toFixed(4)),
+            );
         })
         .toEqual([60.2, 24.9]);
+    await expect
+        .poll(() => page.evaluate(() => window.stationNavigationEvents))
+        .toContain("openPopup");
     const buttonEvents = await page.evaluate(
         () => window.stationNavigationEvents,
     );
@@ -1296,6 +1263,7 @@ test("Fintraffic station supplies observations and fallback coordinates", async 
 test("METAR rain is exposed with or without reported cloud layers", async ({
     page,
 }) => {
+    await openMobileView(page, "clouds");
     const params = new URLSearchParams(manualPath.split("?")[1]);
     for (const conditions of ["-SHRA BKN015", "FZDZ //////", "BKN015"]) {
         params.set(
@@ -1314,6 +1282,7 @@ test("METAR rain is exposed with or without reported cloud layers", async ({
 test("METAR weather phenomena are available in the cloud card and full-window map", async ({
     page,
 }) => {
+    await openMobileView(page, "clouds");
     const params = new URLSearchParams(manualPath.split("?")[1]);
     params.set(
         "MANUAL_metar",
@@ -1344,7 +1313,7 @@ test("METAR weather phenomena are available in the cloud card and full-window ma
     await page.setViewportSize({ width: 1280, height: 1000 });
     await page
         .locator("#dropzone-map")
-        .getByRole("button", { name: "Laajenna Hyppylinja koko ikkunaan" })
+        .getByRole("button", { name: EXPAND_MAP })
         .click();
     for (const label of labels) {
         await expect(
@@ -1378,7 +1347,7 @@ test("METAR weather replaces clear-sky indicators while retaining cloud heights"
         await page.goto(`/dz/?${params}`);
         await page
             .locator("#dropzone-map")
-            .getByRole("button", { name: "Laajenna Hyppylinja koko ikkunaan" })
+            .getByRole("button", { name: EXPAND_MAP })
             .click();
         const summary = page.locator(".map-cloud-summary");
         await expect(
@@ -1406,6 +1375,7 @@ test("METAR weather replaces clear-sky indicators while retaining cloud heights"
 test("METAR cloud layers expose descriptions and original feet in tooltips", async ({
     page,
 }) => {
+    await openMobileView(page, "clouds");
     const metar =
         "METAR EFJY 041200Z 19007KT 9999 FEW005 SCT015 BKN030CB OVC060 11/08 Q1014=";
     const params = new URLSearchParams(manualPath.split("?")[1]);
@@ -1438,6 +1408,7 @@ test("METAR cloud layers expose descriptions and original feet in tooltips", asy
 test("METAR help explains the current report and closes with Escape", async ({
     page,
 }) => {
+    await openMobileView(page, "clouds");
     const card = page.locator("#clouds");
     const trigger = card.getByRole("button", {
         name: "METAR-sanoma",
@@ -1516,6 +1487,7 @@ test("METAR explanations preserve unfamiliar groups and decode international var
 test("CAVOK exposes its clear-weather explanation in a tooltip", async ({
     page,
 }) => {
+    await openMobileView(page, "clouds");
     const params = new URLSearchParams(manualPath.split("?")[1]);
     params.set("MANUAL_metar", "METAR EFJY 041200Z 00000KT CAVOK 10/05 Q1014=");
     await page.goto(`/dz/?${params}`);
@@ -1529,6 +1501,7 @@ test("CAVOK exposes its clear-weather explanation in a tooltip", async ({
 test("unlocated thunderclouds expose wind-change and unknown-height help in a tooltip", async ({
     page,
 }) => {
+    await openMobileView(page, "clouds");
     const cb = page
         .locator("#clouds")
         .getByRole("img", { name: "Ukkospilviä" });
@@ -1546,6 +1519,7 @@ test("unlocated thunderclouds expose wind-change and unknown-height help in a to
 test("obscured sky METAR exposes original vertical visibility in its tooltip", async ({
     page,
 }) => {
+    await openMobileView(page, "clouds");
     const params = new URLSearchParams(manualPath.split("?")[1]);
     params.set(
         "MANUAL_metar",
@@ -1623,6 +1597,7 @@ test("manual banner opens the editor, applies METAR changes and restores live da
 test("jump-run settings share the editable wind table with manual mode", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await setUniformFreefallWind(page);
     const params = () => new URL(page.url()).searchParams;
     const ground = params().get("MANUAL_ground_obs");
@@ -1664,6 +1639,7 @@ test("jump-run settings share the editable wind table with manual mode", async (
     await expect(direction).toHaveAttribute("placeholder", "0");
     await direction.fill("0");
     await settings.getByRole("button", { name: "Sulje", exact: true }).click();
+    await openMobileView(page, "winds");
     await page
         .locator(".developer-banner")
         .getByRole("button", { name: "Muokkaa", exact: true })
@@ -1676,6 +1652,7 @@ test("jump-run settings share the editable wind table with manual mode", async (
     await manual.locator('[name="MANUAL_ground_obs_0_gust"]').fill("8");
     expect(params().get("MANUAL_upper_winds")).toBe(upper);
     await manual.getByRole("button", { name: "Sulje", exact: true }).click();
+    await openMobileView(page, "jump-run");
     await openSettings.click();
     await expect(speed).toHaveValue("24");
     await setUniformFreefallWind(page);
@@ -2377,18 +2354,19 @@ test("manual altitude table updates drift and restores cleared values", async ({
 test("map toolbar expands only the map in both modes and restores", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     const card = page.locator("#dropzone-map");
     const heading = card.getByRole("heading", { name: "Hyppylinja" });
     const help = card.getByRole("button", { name: "Ohje", exact: true });
     const expand = card.getByRole("button", {
-        name: "Laajenna Hyppylinja koko ikkunaan",
+        name: EXPAND_MAP,
     });
     await expect(heading).toBeVisible();
     await expect(help).toBeVisible();
     await expand.click();
     const frame = card.locator(".map-frame");
     await expect(
-        card.getByRole("button", { name: "Palauta Hyppylinja", exact: true }),
+        card.getByRole("button", { name: RESTORE_MAP, exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     await expect(frame.locator(".freefall-toolbar .window-toggle")).toHaveCount(
         1,
@@ -2396,7 +2374,7 @@ test("map toolbar expands only the map in both modes and restores", async ({
     await expect(
         frame.locator(":scope > h2, :scope > .wind-profile, .flight-details"),
     ).toHaveCount(0);
-    const restore = card.getByRole("button", { name: "Palauta Hyppylinja" });
+    const restore = card.getByRole("button", { name: RESTORE_MAP });
     await expect(restore).toHaveAttribute("aria-pressed", "true");
     await expect(card.locator(".wind-profile")).toBeHidden();
     await expect(frame.locator(".wind-level-icons")).toBeVisible();
@@ -2406,7 +2384,7 @@ test("map toolbar expands only the map in both modes and restores", async ({
     await expect(help).toBeVisible();
     await expand.click();
     await expect(
-        card.getByRole("button", { name: "Palauta Hyppylinja", exact: true }),
+        card.getByRole("button", { name: RESTORE_MAP, exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     await page.keyboard.press("Escape");
     await expect(expand).toHaveAttribute("aria-pressed", "false");
@@ -2417,6 +2395,7 @@ for (const settingDirection of [false, true]) {
     test(`map recreates safely when forecast coordinates change ${settingDirection ? "during direction setting" : "while idle"}`, async ({
         page,
     }) => {
+        await openMobileView(page, "jump-run");
         await setUniformFreefallWind(page);
         const errors = [];
         page.on("pageerror", (error) => errors.push(error.message));
@@ -2470,6 +2449,7 @@ for (const settingDirection of [false, true]) {
 test("wind level selection supports clicks, keyboard and forecast refreshes", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     const profile = page.locator("#dropzone-map");
     await page.evaluate(async () => {
         const { OM_DATA } = await import("/src/weather/state.ts");
@@ -3006,6 +2986,7 @@ test("jump-run header explains why an initial automatic run cannot be drawn and 
 test("jump-run positions react to forecast changes and recover from missing or infeasible wind", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await setUniformFreefallWind(page);
     const map = page.locator(".dz-map");
     await map.scrollIntoViewIfNeeded();
@@ -3187,6 +3168,7 @@ test("jump run redraws all jumpers and applies individual settings immediately",
     page,
     isMobile,
 }) => {
+    await openMobileView(page, "jump-run");
     await page.goto(
         `${manualPath}&default_jump_group_count=1&default_jump_run_direction=0&MANUAL_upper_winds=${uniformUpperWinds}`,
     );
@@ -3274,7 +3256,16 @@ test("jump run redraws all jumpers and applies individual settings immediately",
         .fill("1200");
     await expect(arrows.nth(0)).toHaveAttribute("d", firstPath);
     await expect(arrows.nth(1)).not.toHaveAttribute("d", initial[1]);
-    await expect(arrows.nth(2)).toHaveAttribute("d", initial[2]);
+    // The summary above the map can wrap, which moves the paths by a pixel.
+    await expect
+        .poll(async () => {
+            const path = await arrows.nth(2).getAttribute("d");
+            const original = pathNumbers(initial[2]);
+            return pathNumbers(path).map((value, index) =>
+                Math.abs(value - original[index]) <= 1 ? 0 : value,
+            );
+        })
+        .toEqual(pathNumbers(initial[2]).map(() => 0));
     const beforeExit = await arrows.evaluateAll((lines) =>
         lines.map((line) => line.getAttribute("d")),
     );
@@ -3442,6 +3433,7 @@ for (const jumperCount of [1, 4]) {
     test(`direction controls preserve the predicted landing point for ${jumperCount} groups`, async ({
         page,
     }) => {
+        await openMobileView(page, "jump-run");
         const original = { lat: 62.42, lng: 25.6 };
         const settings = {
             direction: 0,
@@ -3517,6 +3509,7 @@ for (const jumperCount of [1, 4]) {
 test("free rotation preserves the exit center across headings and reload", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     const jumperCount = 4;
     const settings = {
         direction: 0,
@@ -3575,6 +3568,7 @@ test("free rotation preserves the exit center across headings and reload", async
 test("jump run turns into the selected wind around the opening center", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await page.goto(
         `${manualPath}&lat=62.4&lon=25.6&${new URLSearchParams(writeMapQuery("map_run_start", null))}&MANUAL_upper_winds=10,225,7000;10,225,5500;10,225,4200;10,270,3000;10,315,1500;10,360,800;10,90,110`,
     );
@@ -3617,8 +3611,9 @@ test("jump run turns into the selected wind around the opening center", async ({
     }
 
     await page
+        .locator("#dropzone-map")
         .getByRole("button", {
-            name: "Laajenna Hyppylinja koko ikkunaan",
+            name: EXPAND_MAP,
         })
         .click();
     await windIcon(page, "1500 m").click();
@@ -3645,6 +3640,7 @@ test("jump run turns into the selected wind around the opening center", async ({
 test("turning into wind requires a valid selected wind and uses refreshed data", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await setUniformFreefallWind(page);
     const map = page.locator(".dz-map");
     await map.scrollIntoViewIfNeeded();
@@ -3700,6 +3696,7 @@ test("turning into wind requires a valid selected wind and uses refreshed data",
 test("adding, removing, and undoing jumpers preserves the exit center", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await page.goto(`${manualPath}&default_jump_group_count=1`);
     await setUniformFreefallWind(page);
     const map = page.locator(".dz-map");
@@ -3783,6 +3780,7 @@ test("adding, removing, and undoing jumpers preserves the exit center", async ({
 test("rotation preserves the current opening after settings, group, and wind edits", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await setUniformFreefallWind(page);
     const map = page.locator(".dz-map");
     await map.scrollIntoViewIfNeeded();
@@ -3857,6 +3855,7 @@ for (const input of ["mouse", "touch"]) {
         page,
     }) => {
         await expect(page.getByText(/Koordinaatit puuttuvat/)).toBeVisible();
+        await openMobileView(page, "jump-run");
         await page.clock.setFixedTime(new Date());
         await setUniformFreefallWind(page);
         await page.evaluate(async () => {
@@ -3956,6 +3955,7 @@ for (const input of ["mouse", "touch"]) {
 test("jump-run positioning requires confirmation and cancels on other clicks", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await setUniformFreefallWind(page);
     const map = page.locator(".dz-map");
     const confirm = page.getByRole("button", {
@@ -4014,6 +4014,7 @@ test("jump-run positioning requires confirmation and cancels on other clicks", a
 test("centering the jump run puts its middle exit at the tapped point", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     const jumperCount = 6;
     const target = { lat: 62.4, lng: 25.6 };
     await page.goto(
@@ -4026,7 +4027,7 @@ test("centering the jump run puts its middle exit at the tapped point", async ({
     await map.click({
         position: { x: bounds.width / 2, y: bounds.height / 2 },
     });
-    await page.getByRole("button", { name: "Hyppylinja", exact: true }).click();
+    await map.getByRole("button", { name: "Hyppylinja", exact: true }).click();
     await expect(map.locator(".jump-run-jumper")).toHaveCount(jumperCount);
     await expect(map.locator(".jump-run-placement")).toHaveCount(0);
     const distance = await page.evaluate(async (target) => {
@@ -4069,6 +4070,7 @@ test("centering the jump run puts its middle exit at the tapped point", async ({
 test("parachute landing at a tapped point reuses automatic positioning for the current group and direction", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     const target = { lat: 62.41, lng: 25.61 };
     const settings = {
         direction: 270,
@@ -4147,6 +4149,7 @@ for (const [description, ground] of [
     test(`parachute landing rejects ${description} winds needed to interpolate pattern entry and keeps the existing run`, async ({
         page,
     }) => {
+        await openMobileView(page, "jump-run");
         // Exclude the 110 m level below the DZ, so ground wind brackets
         // pattern entry at 300 m with the next valid level above it.
         await page.goto(
@@ -4156,7 +4159,7 @@ for (const [description, ground] of [
         const map = page.locator(".dz-map");
         await map.scrollIntoViewIfNeeded();
         await map.click({ position: { x: 120, y: 160 } });
-        await page
+        await map
             .getByRole("button", { name: "Hyppylinja", exact: true })
             .click();
         const start = mapQuerySnapshot(
@@ -4187,7 +4190,8 @@ for (const [description, ground] of [
             mapQuerySnapshot(new URL(page.url()).searchParams, "map_run_start"),
         ).toBe(start);
         await page
-            .getByRole("button", { name: "Laajenna Hyppylinja koko ikkunaan" })
+            .locator("#dropzone-map")
+            .getByRole("button", { name: EXPAND_MAP })
             .click();
         await expect(error).toHaveCount(0);
         await page
@@ -4205,7 +4209,10 @@ for (const [description, ground] of [
             .getByRole("button", { name: "Sulje", exact: true })
             .click();
         await expect(errorDialog).not.toBeVisible();
-        await page.getByRole("button", { name: "Palauta Hyppylinja" }).click();
+        await page
+            .locator("#dropzone-map")
+            .getByRole("button", { name: RESTORE_MAP })
+            .click();
         await expect(error).toBeVisible();
         expect(errors).toEqual([message]);
         await map.scrollIntoViewIfNeeded();
@@ -4228,6 +4235,7 @@ for (const jumperCount of [1, 2]) {
     test(`undoing a jumper clears the placement error of a run of ${jumperCount}`, async ({
         page,
     }) => {
+        await openMobileView(page, "jump-run");
         // The invalid ground wind makes placing by landing point impossible.
         await page.goto(
             `${manualPath}&elevation=200&default_jump_group_count=${jumperCount}&MANUAL_ground_obs=10,-1,180,1`,
@@ -4236,7 +4244,7 @@ for (const jumperCount of [1, 2]) {
         const map = page.locator(".dz-map");
         await map.scrollIntoViewIfNeeded();
         await map.click({ position: { x: 120, y: 160 } });
-        await page
+        await map
             .getByRole("button", { name: "Hyppylinja", exact: true })
             .click();
         await expect(page.locator(".jump-run-jumper")).toHaveCount(jumperCount);
@@ -4256,7 +4264,11 @@ for (const jumperCount of [1, 2]) {
     });
 }
 
-test("map clicks center a large group of jumpers", async ({ page }) => {
+test("map clicks center a large group of jumpers", async ({
+    page,
+    isMobile,
+}) => {
+    await openMobileView(page, "jump-run");
     const jumperCount = 14;
     const center = { lat: 62.4, lng: 25.6 };
     await page.goto(
@@ -4266,10 +4278,11 @@ test("map clicks center a large group of jumpers", async ({ page }) => {
 
     const map = page.locator(".dz-map");
     await map.scrollIntoViewIfNeeded();
-    const bounds = await map.boundingBox();
-    await map.click({
-        position: { x: bounds.width / 2, y: bounds.height / 2 },
-    });
+    const position = await map.evaluate((element) => ({
+        x: element.clientWidth / 2,
+        y: element.clientHeight / 2,
+    }));
+    await map.click({ position });
     await page.getByRole("button", { name: "Avaus" }).click();
 
     await expect(map.locator(".freefall-drift-line")).toHaveCount(jumperCount);
@@ -4321,13 +4334,16 @@ test("map clicks center a large group of jumpers", async ({ page }) => {
     });
     expect(result.direction).toBe(90);
     expect(result.jumperCount).toBe(jumperCount);
-    expect(result.openingDistance).toBeLessThan(20);
+    // The summary above the mobile map wraps as values load. That moves the
+    // center by a few pixels from the one in the URL.
+    expect(result.openingDistance).toBeLessThan(isMobile ? 40 : 20);
 });
 
 test("two-finger navigation retains loaded tiles and saves the completed view", async ({
     page,
     isMobile,
 }) => {
+    await openMobileView(page, "jump-run");
     test.skip(!isMobile, "Requires mobile touch input");
     await page.route("https://tile.openstreetmap.org/**", (route) =>
         route.fulfill({
@@ -4355,6 +4371,8 @@ test("two-finger navigation retains loaded tiles and saves the completed view", 
         .toBe(true);
     // Switching back from wheel input must retain fractional touch zoom.
     await map.dispatchEvent("wheel", { deltaY: -20 });
+    // Let the wheel zoom replace the tiles before following one of them.
+    await page.waitForTimeout(600);
     const tile = await map.locator("img.leaflet-tile").first().elementHandle();
     const initial = new URL(page.url());
     const bounds = await map.boundingBox();
@@ -4402,6 +4420,7 @@ test("double-tap zoom preserves the positioned jump run", async ({
     page,
     isMobile,
 }) => {
+    await openMobileView(page, "jump-run");
     await setUniformFreefallWind(page);
     const map = page.locator(".dz-map");
     const hint = page
@@ -4450,6 +4469,7 @@ test("double-tap zoom preserves the positioned jump run", async ({
 test("dragging sets jump run direction and clicking exits without moving the run", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     // Ground wind is needed at 300 m when elevation excludes the 110 m level.
     // Stale ground winds then prevent automatic placement but allow rotation.
     await page.goto(
@@ -4550,15 +4570,14 @@ test("full-window desktop toolbar controls automatic updates", async ({
     page,
     isMobile,
 }) => {
+    await openMobileView(page, "jump-run");
     const card = page.locator("#dropzone-map");
     const summary = card.locator(".toolbar-summary");
     const checkbox = summary.getByRole("checkbox", {
         name: "Päivitä automaattisesti",
     });
     await expect(checkbox).toHaveCount(0);
-    await card
-        .getByRole("button", { name: "Laajenna Hyppylinja koko ikkunaan" })
-        .click();
+    await card.getByRole("button", { name: EXPAND_MAP }).click();
     if (isMobile) {
         await expect(checkbox).toBeHidden();
     } else {
@@ -4592,13 +4611,12 @@ test("full-window desktop toolbar controls automatic updates", async ({
 test("full-window cloud summary prefers METAR and falls back to current Open-Meteo layers", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await page.setViewportSize({ width: 1280, height: 1000 });
     const card = page.locator("#dropzone-map");
     const summary = card.locator(".map-cloud-summary");
     await expect(summary).toHaveCount(0);
-    await card
-        .getByRole("button", { name: "Laajenna Hyppylinja koko ikkunaan" })
-        .click();
+    await card.getByRole("button", { name: EXPAND_MAP }).click();
     await expect(summary).toBeVisible();
     await expect(summary.locator(".map-cloud-source")).toContainText("METAR");
     await expect(summary.locator(".map-cloud-source .from-now")).toContainText(
@@ -4712,15 +4730,14 @@ test("full-window map compass collapses and restores on desktop", async ({
     page,
     isMobile,
 }) => {
+    await openMobileView(page, "jump-run");
     // The compass needs a wide map with enough height for the wind selector.
     if (!isMobile) {
         await page.setViewportSize({ width: 1280, height: 900 });
     }
     const card = page.locator("#dropzone-map");
-    await expect(card.locator(".map-compass")).toHaveCount(0);
-    await card
-        .getByRole("button", { name: "Laajenna Hyppylinja koko ikkunaan" })
-        .click();
+    await expect(card.locator(".map-compass")).toBeHidden();
+    await card.getByRole("button", { name: EXPAND_MAP }).click();
     const compass = card.locator(".map-compass");
     if (isMobile) {
         await expect(compass).toBeHidden();
@@ -4774,12 +4791,14 @@ test("full-window map compass collapses and restores on desktop", async ({
         await expect(gust).toHaveText(/^6\s*m\/s$/);
     }
     await page.keyboard.press("Escape");
-    await expect(compass).toHaveCount(0);
+    await expect(compass).toBeHidden();
 });
 
 test("wheel zoom follows full-window mode and Escape exits direction mode first", async ({
     page,
+    isMobile,
 }) => {
+    await openMobileView(page, "jump-run");
     await setUniformFreefallWind(page);
     const card = page.locator("#dropzone-map");
     const map = card.locator(".dz-map");
@@ -4801,9 +4820,12 @@ test("wheel zoom follows full-window mode and Escape exits direction mode first"
     const zoom = () => new URL(page.url()).searchParams.get("map_zoom");
     const wheel = () => map.dispatchEvent("wheel", { deltaY: -500 });
     const initialZoom = zoom();
-    await wheel();
-    await page.waitForTimeout(400);
-    expect(zoom()).toBe(initialZoom);
+    // The wheel scrolls the page over an embedded map. Mobile has none.
+    if (!isMobile) {
+        await wheel();
+        await page.waitForTimeout(400);
+        expect(zoom()).toBe(initialZoom);
+    }
 
     await clickDirection(page, directionControls.drag);
     await expect(map).toHaveClass(/\bdirection-setting\b/);
@@ -4814,11 +4836,11 @@ test("wheel zoom follows full-window mode and Escape exits direction mode first"
     await expectLeafletClasses();
     await card
         .getByRole("button", {
-            name: "Laajenna Hyppylinja koko ikkunaan",
+            name: EXPAND_MAP,
         })
         .click();
     await expect(
-        card.getByRole("button", { name: "Palauta Hyppylinja", exact: true }),
+        card.getByRole("button", { name: RESTORE_MAP, exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     const fittedZoom = zoom();
     await wheel();
@@ -4839,27 +4861,30 @@ test("wheel zoom follows full-window mode and Escape exits direction mode first"
     await page.keyboard.press("Escape");
     await expect(directionButton).toHaveAttribute("aria-checked", "false");
     await expect(
-        card.getByRole("button", { name: "Palauta Hyppylinja", exact: true }),
+        card.getByRole("button", { name: RESTORE_MAP, exact: true }),
     ).toHaveAttribute("aria-pressed", "true");
     await wheel();
     await expect.poll(zoom).not.toBe(expandedZoom);
     await page.keyboard.press("Escape");
     await expect(
         card.getByRole("button", {
-            name: "Laajenna Hyppylinja koko ikkunaan",
+            name: EXPAND_MAP,
             exact: true,
         }),
     ).toHaveAttribute("aria-pressed", "false");
-    const restoredZoom = zoom();
-    await wheel();
-    await page.waitForTimeout(400);
-    expect(zoom()).toBe(restoredZoom);
+    if (!isMobile) {
+        const restoredZoom = zoom();
+        await wheel();
+        await page.waitForTimeout(400);
+        expect(zoom()).toBe(restoredZoom);
+    }
 });
 
 test("jump run direction follows touch dragging and stays on after release", async ({
     page,
     isMobile,
 }) => {
+    await openMobileView(page, "jump-run");
     await setUniformFreefallWind(page);
     const map = page.locator(".dz-map");
     await map.scrollIntoViewIfNeeded();
@@ -4931,6 +4956,7 @@ test("jump run direction follows touch dragging and stays on after release", asy
 test("map setup survives URL reload and shares in full-window mode", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await page.evaluate(() => {
         Object.defineProperty(navigator, "share", {
             configurable: true,
@@ -4996,7 +5022,7 @@ test("map setup survives URL reload and shares in full-window mode", async ({
     await page.goto(shared.url);
     await setUniformFreefallWind(page);
     await expect(
-        toolbar.getByRole("button", { name: "Palauta Hyppylinja" }),
+        toolbar.getByRole("button", { name: RESTORE_MAP }),
     ).toHaveAttribute("aria-pressed", "true");
     await expect(map.locator(".freefall-drift-line")).toHaveCount(7);
     await expect(map.locator(".freefall-drift-line")).toHaveCount(7);
@@ -5014,6 +5040,7 @@ test("map setup survives URL reload and shares in full-window mode", async ({
 test("map query state handles invalid input and browser history", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await page.evaluate(async () => {
         const { navigateQs } = await import("/src/state/query.ts");
         navigateQs({
@@ -5029,25 +5056,26 @@ test("map query state handles invalid input and browser history", async ({
     await setUniformFreefallWind(page);
     const toolbar = page.locator(".freefall-toolbar");
     await expect(
-        toolbar.getByRole("button", { name: "Palauta Hyppylinja" }),
+        toolbar.getByRole("button", { name: RESTORE_MAP }),
     ).toHaveAttribute("aria-pressed", "true");
     // Invalid run coordinates fall back to automatic placement at the station.
     await expect(page.locator(".freefall-drift-line")).toHaveCount(6);
     await page.goBack();
     await expect(
         toolbar.getByRole("button", {
-            name: "Laajenna Hyppylinja koko ikkunaan",
+            name: EXPAND_MAP,
         }),
     ).toHaveAttribute("aria-pressed", "false");
     await page.goForward();
     await expect(
-        toolbar.getByRole("button", { name: "Palauta Hyppylinja" }),
+        toolbar.getByRole("button", { name: RESTORE_MAP }),
     ).toHaveAttribute("aria-pressed", "true");
 });
 
 test("cloud card shows METAR before the current Open-Meteo profile", async ({
     page,
 }) => {
+    await openMobileView(page, "clouds");
     const response = openMeteoResponse();
     response.elevation = 68;
     response.hourly.geopotential_height_600hPa = response.hourly.time.map(
@@ -5127,6 +5155,7 @@ test("cloud card shows METAR before the current Open-Meteo profile", async ({
 test("cloud card hides empty model levels, preserves CAVOK, and shows one sun without METAR", async ({
     page,
 }) => {
+    await openMobileView(page, "clouds");
     const response = openMeteoResponse();
     for (const level of [600, 700, 850, 925, 1000]) {
         response.hourly[`cloud_cover_${level}hPa`] = response.hourly.time.map(
@@ -5212,6 +5241,7 @@ test("cloud card hides empty model levels, preserves CAVOK, and shows one sun wi
 test("cloud summary stays at 24 hours while the detailed table shows 48 hourly entries", async ({
     page,
 }) => {
+    await openMobileView(page, "clouds");
     await holdWeatherRefresh(page);
     const labels = await page.evaluate(async () => {
         const { FORECASTS, FORECAST_SOURCE } =
@@ -5260,6 +5290,7 @@ test("cloud summary stays at 24 hours while the detailed table shows 48 hourly e
 test("detailed cloud forecast stays open and focused when its longer forecast fails", async ({
     page,
 }) => {
+    await openMobileView(page, "clouds");
     // The first hour of the fixture. Timers keep running.
     await page.clock.setFixedTime(new Date("2024-07-01T08:10:00Z"));
     let failedRequests = 0;
@@ -5311,6 +5342,7 @@ test("detailed cloud forecast stays open and focused when its longer forecast fa
 test("compact cloud forecast opens detailed FMI and Open-Meteo table", async ({
     page,
 }) => {
+    await openMobileView(page, "clouds");
     await holdWeatherRefresh(page);
     const currentHourLabel = await page.evaluate(async () => {
         const { FORECASTS, FORECAST_SOURCE } =
@@ -5620,6 +5652,7 @@ for (const [axis, wind, speed, expected] of [
     test(`automatic jump-run positioning uses axis ${axis} into wind ${wind} at ${speed} m/s`, async ({
         page,
     }) => {
+        await openMobileView(page, "jump-run");
         await page.goto(
             `${manualPath}&MANUAL_ground_obs=10,10,0,1&lat=62.4&lon=25.6&default_jump_run_direction=${axis}&default_jump_group_count=4&MANUAL_upper_winds=${[7000, 5500, 4200, 3000, 1500, 800, 110].map((height) => `${speed},${wind},${height}`).join(";")}`,
         );
@@ -5716,6 +5749,7 @@ for (const [axis, wind, speed, expected] of [
 test("map zoom buttons update the saved view and stop at zoom limits", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await setUniformFreefallWind(page);
     const controls = page.locator(".map-navigation-controls");
     const zoomIn = controls.getByRole("button", { name: "Lähennä karttaa" });
@@ -5740,6 +5774,7 @@ test("map zoom buttons update the saved view and stop at zoom limits", async ({
 test("viewport positioning fits a saved run without landing coordinates and disables after clearing", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     const start = { lat: 62.4, lng: 25.6 };
     const params = new URLSearchParams({
         ...writeMapQuery("map_run_start", start),
@@ -5859,6 +5894,7 @@ test("viewport positioning keeps the flight path visible in a wide, short map", 
 test("automatic positioning reverses the current axis into wind and reset restores the default axis", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await page.goto(
         `${manualPath}&MANUAL_ground_obs=10,10,0,1&lat=62.4&lon=25.6&default_jump_run_direction=180&MANUAL_upper_winds=10,180,7000;10,180,5500;10,180,4200;10,180,3000;10,180,1500;10,0,800;10,0,110`,
     );
@@ -5949,6 +5985,7 @@ test("automatic positioning reverses the current axis into wind and reset restor
 test("automatic positioning is disabled for an infeasible current direction and reset recovers", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await page.goto(
         `${manualPath}&MANUAL_ground_obs=10,10,0,1&lat=62.4&lon=25.6&default_jump_run_direction=180&MANUAL_upper_winds=10,0,7000;10,0,5500;10,0,4200;10,180,3000;10,180,1500;10,90,800;10,0,110`,
     );
@@ -6043,6 +6080,7 @@ for (const [description, ground] of [
     test(`automatic placement waits for usable lower winds: ${description}`, async ({
         page,
     }) => {
+        await openMobileView(page, "jump-run");
         await page.goto(
             `${manualPath}&elevation=200&MANUAL_ground_obs=${ground}&lat=62.4&lon=25.6&default_jump_run_direction=0`,
         );
@@ -6228,8 +6266,10 @@ test("reload shows cached weather before refresh and retains it through failures
             }),
         )
         .toBe(true);
+    // A request that failed last is retried at the next poll, five seconds later.
     await expect(page.locator("#errors")).not.toContainText(
         "Näytetään vanhentuneita välimuistin tietoja",
+        { timeout: 15_000 },
     );
 });
 
@@ -6290,7 +6330,9 @@ test("FMI XML caches survive reload and moving request times without refetching"
 
 test("automatic jump run follows new winds until edited and can be reenabled", async ({
     page,
+    isMobile,
 }) => {
+    await openMobileView(page, "jump-run");
     await page.goto(
         `${manualPath}&MANUAL_ground_obs=10,10,0,1&lat=62.4&lon=25.6&MANUAL_upper_winds=10,0,7000;10,0,5500;10,0,4200;10,0,3000;10,0,1500;10,0,800;10,0,110`,
     );
@@ -6314,7 +6356,8 @@ test("automatic jump run follows new winds until edited and can be reenabled", a
             );
         }, speed);
     };
-    for (const fullWindow of [true, false]) {
+    // The mobile map already fills its view, so expanding keeps the viewport.
+    for (const fullWindow of isMobile ? [] : [true, false]) {
         await centerMapOn(page, { lat: 60, lng: 20 });
         await page.evaluate(async (fullWindow) => {
             const { navigateQs } = await import("/src/state/query.ts");
@@ -6464,6 +6507,7 @@ test("elevated Utti dropzone keeps a 4000 m jump run when 600 hPa falls below ex
 test("flat map parameters restore individual settings and plain wind selections", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await page.goto(
         `${manualPath}&lat=62.4&lon=25.6&MANUAL_upper_winds=${uniformUpperWinds}&map_run_automatic=false&map_run_exit_height=3500&map_run_separation=9&map_next_jumper_opening_height=1000&map_wind=700`,
     );

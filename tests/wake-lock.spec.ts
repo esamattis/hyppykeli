@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openDisplayControls, openMobileView } from "./mobile-view.ts";
 
 test.beforeEach(async ({ page, baseURL }) => {
     await page.route("**/*", (route) => {
@@ -39,15 +40,24 @@ test.beforeEach(async ({ page, baseURL }) => {
 
 test("page and full-window map share the wake lock and release it on request", async ({
     page,
+    isMobile,
 }) => {
     await page.goto("/dz/?lat=62&lon=25&name=Test");
-    const header = page.locator(".page-header .wake-lock-toggle");
-    await expect(
-        page.locator(".map-navigation-controls .wake-lock-toggle"),
-    ).toHaveCount(0);
+    await openDisplayControls(page);
+    const header = page.locator(".DisplayControls .wake-lock-toggle");
+    if (!isMobile) {
+        await expect(
+            page.locator(".map-navigation-controls .wake-lock-toggle"),
+        ).toHaveCount(0);
+    }
     await header.click();
     await expect(header).toHaveAttribute("aria-pressed", "true");
-    await page.locator(".window-toggle").click();
+    // Mobile always has the control in the jump run view.
+    if (isMobile) {
+        await page.locator(".bottom-bar button").nth(3).click();
+    } else {
+        await page.locator(".window-toggle").click();
+    }
     const mapToggle = page.locator(
         ".map-navigation-controls .wake-lock-toggle",
     );
@@ -58,7 +68,12 @@ test("page and full-window map share the wake lock and release it on request", a
     await expect(header).toHaveAttribute("aria-pressed", "false");
     expect(await page.evaluate(() => window.wakeLockReleases)).toBe(1);
     await mapToggle.click();
-    await page.locator(".window-toggle").click();
+    if (isMobile) {
+        await openMobileView(page, "winds");
+        await openDisplayControls(page);
+    } else {
+        await page.locator(".window-toggle").click();
+    }
     await expect(header).toHaveAttribute("aria-pressed", "true");
     expect(await page.evaluate(() => window.wakeLockRequests)).toBe(2);
 });
@@ -67,7 +82,8 @@ test("wake lock returns after the tab becomes visible, until switched off", asyn
     page,
 }) => {
     await page.goto("/dz/?lat=62&lon=25&name=Test");
-    const toggle = page.locator(".page-header .wake-lock-toggle");
+    await openDisplayControls(page);
+    const toggle = page.locator(".DisplayControls .wake-lock-toggle");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await page.evaluate(async () => {
@@ -98,10 +114,11 @@ test("wake lock returns after the tab becomes visible, until switched off", asyn
 
 test("denied requests can be retried", async ({ page }) => {
     await page.goto("/dz/?lat=62&lon=25&name=Test");
+    await openDisplayControls(page);
     await page.evaluate(() => {
         window.rejectWakeLock = true;
     });
-    const toggle = page.locator(".page-header .wake-lock-toggle");
+    const toggle = page.locator(".DisplayControls .wake-lock-toggle");
     await toggle.click();
     await expect(toggle).toHaveAccessibleName(
         "Unable to keep screen on. Try again.",

@@ -1,5 +1,6 @@
 import { Button } from "#app/shared/Button.tsx";
 import { Icon } from "#app/shared/icons.tsx";
+import { changeFullscreen } from "#app/shared/fullscreen.ts";
 import { t } from "#app/i18n/index.ts";
 import { useEffect, useState } from "preact/hooks";
 
@@ -25,11 +26,7 @@ export function FullscreenToggle() {
     async function toggle() {
         setFailed(false);
         try {
-            if (document.fullscreenElement) {
-                await document.exitFullscreen();
-            } else {
-                await document.documentElement.requestFullscreen();
-            }
+            await changeFullscreen(!document.fullscreenElement);
         } catch (error) {
             console.warn("Changing the full screen mode failed", error);
             setFailed(true);

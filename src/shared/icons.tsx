@@ -32,6 +32,10 @@ export interface IconProps {
         | "undo"
         | "trash"
         | "menu"
+        | "windCompass"
+        | "lineChart"
+        | "clouds"
+        | "jumpRun"
         | "location"
         | "heading"
         | "rotateClockwise"
@@ -185,6 +189,38 @@ const artwork = {
         </>
     ),
     menu: <path d="M4 6h16M4 12h16M4 18h16" />,
+    windCompass: (
+        <>
+            <circle cx="12" cy="12" r="9.5" />
+            <path d="M12 2.5v2.5M12 19v2.5M2.5 12h2.5M19 12h2.5" />
+            <path d="m16.5 7.5-3 6-6 3 3-6Z" fill="currentColor" />
+        </>
+    ),
+    lineChart: (
+        <>
+            <path d="M3 3v18h18" />
+            <path d="m7 11 4-4 4 3 5-6" />
+            <path d="m7 17 4-3 4 2 5-4" />
+        </>
+    ),
+    clouds: (
+        <>
+            <path d="M9.5 6a4.5 4.5 0 0 1 8.5 1 3.4 3.4 0 0 1 3.5 5" />
+            <path d="M6.5 20H16a3.75 3.75 0 0 0 .5-7.5 5.3 5.3 0 0 0-10-.5 4 4 0 0 0 0 8Z" />
+        </>
+    ),
+    /** An aircraft with the groups that have left it. */
+    jumpRun: (
+        <>
+            <g transform="translate(7.5 -1.5) rotate(45 9 9) scale(0.75)">
+                <path
+                    d="M12 3c-1 0-1.5 1-1.5 2v5L3 15v2l7.5-2v4L8 21v1l4-1 4 1v-1l-2.5-2v-4l7.5 2v-2L13.5 10V5c0-1-.5-2-1.5-2Z"
+                    fill="currentColor"
+                />
+            </g>
+            <path d="M9.2 14.8h.01M6 18h.01M2.8 21.2h.01" stroke-width="3" />
+        </>
+    ),
     location: (
         <>
             <circle cx="12" cy="12" r="4" />

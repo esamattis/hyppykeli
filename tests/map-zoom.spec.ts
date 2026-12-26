@@ -1,9 +1,11 @@
 import { expect, test } from "@playwright/test";
+import { openMobileView } from "./mobile-view.ts";
 
 test("dropzone map hides controls after moving and restores them after momentum", async ({
     page,
     baseURL,
 }) => {
+    await openMobileView(page, "jump-run");
     await page.route("**/*", (route) =>
         new URL(route.request().url()).origin === new URL(baseURL).origin
             ? route.continue()
@@ -60,6 +62,7 @@ for (const [name, url] of [
         page,
         baseURL,
     }) => {
+        await openMobileView(page, "jump-run");
         await page.route("**/*", (route) =>
             new URL(route.request().url()).origin === new URL(baseURL).origin
                 ? route.continue()

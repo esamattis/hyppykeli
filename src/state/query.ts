@@ -2,6 +2,8 @@ import { removeNullish } from "#app/shared/values.ts";
 import { computed, signal } from "@preact/signals";
 
 export type QueryParams = {
+    /** The view opened in the bottom bar on mobile. */
+    view?: string;
     map_satellite?: string;
     map_zoom?: string;
     map_center_lat?: string;

@@ -1,6 +1,7 @@
 import { cn } from "#app/shared/cn.ts";
 import { CardHeading } from "#app/shared/CardHeading.tsx";
-import { PANEL } from "#app/shared/panel.ts";
+import { mapSectionClass } from "#app/map/mapSection.ts";
+import { IS_MOBILE } from "#app/state/mobileView.ts";
 import { Button } from "#app/shared/Button.tsx";
 import { t } from "#app/i18n/index.ts";
 import { useEffect, useState } from "preact/hooks";
@@ -49,8 +50,9 @@ export function LazyDropzoneMap() {
         <section
             id="dropzone-map"
             class={cn(
-                "LazyDropzoneMap min-h-[560px] [grid-area:dropzone-map]",
-                PANEL,
+                "LazyDropzoneMap",
+                mapSectionClass(),
+                IS_MOBILE.value ? "p-3" : "min-h-[560px]",
             )}
             aria-label={t("map.region")}
             aria-busy={!failed}

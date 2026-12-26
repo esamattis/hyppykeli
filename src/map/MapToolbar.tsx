@@ -20,22 +20,26 @@ export function MapToolbar({
     leafletInstance,
     satellite,
     fullWindow,
+    mobile,
+    expanded,
     errors,
     windLevels,
     selectedWindDirection,
     onShare,
-    onToggleFullWindow,
+    onToggleExpanded,
 }: {
     jumpRun: JumpRun;
     directionMode: ReturnType<typeof useDirectionMode>;
     leafletInstance: LeafletMap | null;
     satellite: boolean;
     fullWindow: boolean;
+    mobile: boolean;
+    expanded: boolean;
     errors: string[];
     windLevels: ToolbarProps["windLevels"];
     selectedWindDirection: ToolbarProps["jumpRun"]["selectedWindDirection"];
     onShare: ToolbarProps["onShare"];
-    onToggleFullWindow: ToolbarProps["onToggleFullWindow"];
+    onToggleExpanded: ToolbarProps["onToggleExpanded"];
 }) {
     const {
         jumpRunStart,
@@ -71,13 +75,15 @@ export function MapToolbar({
             wingsuitReach={<ReachAreas kind="wingsuit" {...reach} />}
             canopyReach={<ReachAreas {...reach} />}
             fullWindow={fullWindow}
+            mobile={mobile}
+            expanded={expanded}
             errors={errors}
             automaticJumpRun={automaticJumpRun}
             onAutomaticJumpRunChange={jumpRun.changeAutomaticJumpRun}
             canPosition={jumpRun.canPositionAutomatic}
             onPosition={() => jumpRun.positionAutomaticJumpRun(true)}
             onShare={onShare}
-            onToggleFullWindow={onToggleFullWindow}
+            onToggleExpanded={onToggleExpanded}
             openingDistances={jumpRun.openingDistances}
             freefallDistances={getFreefallDistances(jumpRun)}
             canopyDistances={getCanopyDistances(jumpRun)}

@@ -7,7 +7,7 @@ test.beforeEach(async ({ page, baseURL }) => {
         }
         return route.continue();
     });
-    await page.goto("/dz/?lat=62&lon=25");
+    await page.goto("/dz/?lat=62&lon=25&view=jump-run");
     await expect(page.locator(".freefall-toolbar")).toBeVisible();
 });
 

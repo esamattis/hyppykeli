@@ -1,4 +1,5 @@
 import { cn } from "#app/shared/cn.ts";
+import { DisplayControls } from "#app/app/DisplayControls.tsx";
 import { LanguageSwitch } from "#app/app/LanguageSwitch.tsx";
 import { Button } from "#app/shared/Button.tsx";
 import { ManualMode } from "#app/manual/ManualMode.tsx";
@@ -22,6 +23,7 @@ import {
     saveCurrentDz,
 } from "#app/state/savedDropzones.ts";
 import { clearResponseCache } from "#app/shared/responseCache.ts";
+import { IS_MOBILE } from "#app/state/mobileView.ts";
 import type { ManualModeHandle } from "#app/manual/ManualMode.tsx";
 import type { RefObject } from "preact";
 
@@ -166,6 +168,8 @@ export function SideMenu({
                 class={cn(
                     "SideMenu side-menu fixed inset-y-0 right-0 z-200 flex w-[min(360px,calc(100vw-48px))] flex-col overflow-hidden overscroll-contain border-l border-border bg-surface shadow-floating",
                     "transition-[translate,visibility] duration-250 ease-[ease] will-change-[translate] motion-reduce:transition-none",
+                    // The bottom bar with the menu button stays in reach.
+                    IS_MOBILE.value && "bottom-(--bottom-bar-height)",
                     MENU_OPEN.value
                         ? "visible open translate-x-0"
                         : "invisible translate-x-full",
@@ -219,14 +223,22 @@ export function SideMenu({
                         </div>
                     </footer>
                 </div>
-                <div class="menu-bottom shrink-0 px-6 pt-5 pb-[calc(--spacing(5)+env(safe-area-inset-bottom))]">
+                <div class="menu-bottom flex shrink-0 items-center gap-2.5 px-6 pt-5 pb-[calc(--spacing(5)+env(safe-area-inset-bottom))]">
                     <a
-                        class="menu-home grid min-h-14 w-[calc((100%-(--spacing(2.5)))/2)] place-items-center rounded-sm border border-border bg-surface-soft px-3.5 text-xs font-semibold text-primary no-underline transition-[background-color] duration-150 hover:bg-surface-hover"
+                        class={cn(
+                            "menu-home grid min-h-14 place-items-center rounded-sm border border-border bg-surface-soft px-3.5 text-xs font-semibold text-primary no-underline transition-[background-color] duration-150 hover:bg-surface-hover",
+                            IS_MOBILE.value
+                                ? "min-w-0 flex-1"
+                                : "w-[calc((100%-(--spacing(2.5)))/2)]",
+                        )}
                         href="/?no_redirect=1"
                         onClick={forgetPreviousDropzone}
                     >
                         {t("menu.home")}
                     </a>
+                    {IS_MOBILE.value && (
+                        <DisplayControls class="menu-display-controls" />
+                    )}
                 </div>
             </aside>
             <ManualMode editorRef={manualEditorRef} onOpen={closeMenu} />

@@ -26,6 +26,7 @@ import {
     PointElement,
     Tooltip,
 } from "chart.js";
+import { viewClass } from "#app/state/mobileView.ts";
 import { useEffect, useRef } from "preact/hooks";
 import type { WeatherData } from "#app/weather/types.ts";
 import type { Signal } from "@preact/signals";
@@ -66,6 +67,11 @@ function getDefaultGraphOptions(
         },
         options: {
             maintainAspectRatio: false,
+            transitions: {
+                // A chart in a hidden mobile view has no size. Without this it
+                // grows from its corner when the view is first opened.
+                attach: { animation: { duration: 0 } },
+            },
             plugins: {
                 legend: { display: false },
             },
@@ -328,7 +334,11 @@ export function Graph(props: {
             {HAS_WIND_OBSERVATIONS.value ? (
                 <div
                     id="observations-graph"
-                    class={cn("Graph [grid-area:observations-graph]", PANEL)}
+                    class={cn(
+                        "Graph [grid-area:observations-graph]",
+                        PANEL,
+                        viewClass("charts"),
+                    )}
                 >
                     <div class="chart-heading mb-3.5 flex items-start justify-between gap-3">
                         <h2 class="m-0">
@@ -351,7 +361,11 @@ export function Graph(props: {
             ) : null}
             <div
                 id="forecasts-graph"
-                class={cn("Graph [grid-area:forecasts-graph]", PANEL)}
+                class={cn(
+                    "Graph [grid-area:forecasts-graph]",
+                    PANEL,
+                    viewClass("charts"),
+                )}
                 style={
                     HAS_WIND_OBSERVATIONS.value ? "" : "grid-column-start: 1"
                 }

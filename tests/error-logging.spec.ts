@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openMobileView } from "./mobile-view.ts";
 
 function collectWarnings(page) {
     const warnings: string[] = [];
@@ -24,6 +25,7 @@ test.beforeEach(async ({ page }) => {
 test("invalid overrides are logged once, not on every query change", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     const { matching } = collectWarnings(page);
     await page.goto(
         "/dz/?name=Test&MANUAL_ground_obs=broken&MANUAL_upper_winds=broken&MANUAL_metar=broken",

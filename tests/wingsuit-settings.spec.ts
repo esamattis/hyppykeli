@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openMobileView } from "./mobile-view.ts";
 
 const upperWinds = [7000, 5500, 4200, 3000, 1500, 800, 110]
     .map((height) => `5,270,${height}`)
@@ -69,6 +70,7 @@ async function geometry(page) {
 test("wingsuit settings update reach, validate drafts, and survive reload", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(dz);
@@ -185,6 +187,7 @@ test("reach follows the jump run and disappears when its wind data is missing", 
 });
 
 test("wingsuit reach responds to canopy reach settings", async ({ page }) => {
+    await openMobileView(page, "jump-run");
     await page.goto(dz);
     await expect
         .poll(async () =>
@@ -213,6 +216,7 @@ test("wingsuit reach responds to canopy reach settings", async ({ page }) => {
 });
 
 test("map fitting excludes wingsuit reach", async ({ page }) => {
+    await openMobileView(page, "jump-run");
     await page.goto(dz);
     await expect.poll(async () => (await geometry(page)).reach.length).toBe(2);
     const fit = page.getByRole("button", {

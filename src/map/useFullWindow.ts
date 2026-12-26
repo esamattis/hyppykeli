@@ -1,19 +1,69 @@
 import { useMapState } from "#app/map/mapState.ts";
-import { useLayoutEffect } from "preact/hooks";
+import { changeFullscreen } from "#app/shared/fullscreen.ts";
+import {
+    IS_MOBILE,
+    isViewShown,
+    showMobileView,
+} from "#app/state/mobileView.ts";
+import { useEffect, useLayoutEffect } from "preact/hooks";
 
-/** Full-window state. Escape first leaves direction mode, then the full window. */
+/**
+ * Full-window state. Escape first leaves direction mode, then the full window.
+ *
+ * On mobile the map always fills its view, and `expanded` means the full screen.
+ */
 export function useFullWindow(
     placingDirection: boolean,
     leaveDirectionMode: () => void,
 ) {
-    const [fullWindow, setFullWindow] = useMapState(
+    const [expanded, setExpanded] = useMapState(
         "map_full_window",
         false,
         (value) => typeof value === "boolean",
     );
 
+    const mobile = IS_MOBILE.value;
+    const fullWindow = mobile || expanded;
+    const shown = isViewShown("jump-run");
+    const locksScrolling = fullWindow && shown;
+
+    const changeExpanded = (next: boolean) => {
+        setExpanded(next);
+        if (!mobile) {
+            return;
+        }
+
+        // A shared link opens the full screen without choosing the view.
+        showMobileView("jump-run");
+
+        // iPhones have no full screen for pages, but the map still covers the
+        // bottom bar there.
+        if (document.fullscreenEnabled) {
+            changeFullscreen(next).catch((error: unknown) => {
+                console.warn("Changing the full screen mode failed", error);
+            });
+        }
+    };
+
+    useEffect(() => {
+        if (!mobile || !expanded) {
+            return;
+        }
+
+        // The system's back gesture leaves the full screen without our button.
+        const followExit = () => {
+            if (!document.fullscreenElement) {
+                changeExpanded(false);
+            }
+        };
+
+        document.addEventListener("fullscreenchange", followExit);
+        return () =>
+            document.removeEventListener("fullscreenchange", followExit);
+    }, [mobile, expanded]);
+
     useLayoutEffect(() => {
-        if (!fullWindow) {
+        if (!locksScrolling) {
             return;
         }
 
@@ -22,10 +72,10 @@ export function useFullWindow(
         return () => {
             document.body.style.overflow = previousOverflow;
         };
-    }, [fullWindow]);
+    }, [locksScrolling]);
 
     useLayoutEffect(() => {
-        if (!fullWindow && !placingDirection) {
+        if (!expanded && !placingDirection) {
             return;
         }
 
@@ -37,7 +87,7 @@ export function useFullWindow(
                 if (placingDirection) {
                     leaveDirectionMode();
                 } else {
-                    setFullWindow(false);
+                    changeExpanded(false);
                 }
             }
         };
@@ -46,7 +96,13 @@ export function useFullWindow(
         return () => {
             document.removeEventListener("keydown", exit);
         };
-    }, [fullWindow, placingDirection]);
+    }, [mobile, expanded, placingDirection]);
 
-    return [fullWindow, setFullWindow] as const;
+    return {
+        mobile,
+        fullWindow,
+        expanded,
+        shown,
+        toggleExpanded: () => changeExpanded(!expanded),
+    };
 }

@@ -29,6 +29,8 @@ landing page and `dz/index.html` the weather page; both are Vite entry points.
   by `vite/sharedHtml.ts`.
 - `src/app`: weather page composition, menus and startup.
 - `src/state`: query string, saved dropzones, theme and animation signals.
+  `mobileView.ts` has the view of the bottom bar: below the `desktop` breakpoint
+  the weather page shows one view at a time, and cards hide with `viewClass()`.
 - `src/weather`: weather signals, refresh orchestration, calculations and UI.
   `src/weather/providers` only fetches and parses.
 - `src/map`: map UI (`DropzoneMap` and its `use*` hooks) and drift calculations.

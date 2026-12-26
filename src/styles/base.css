@@ -265,20 +265,9 @@
     padding: var(--panel-padding, --spacing(4));
 }
 
-/* Order of the weather page. Every child names its own area. */
+/* Order of the weather page on desktop. Every child names its own area. Mobile
+   stacks the cards of the open view in their document order. */
 @utility weather-areas {
-    grid-template-columns: 1fr;
-    grid-template-areas:
-        "title title"
-        "clouds clouds"
-        "winds winds"
-        "dropzone-map dropzone-map"
-        "observations-graph observations-graph"
-        "forecasts-graph forecasts-graph"
-        "high-winds-details high-winds-details"
-        "high-winds-today high-winds-today"
-        "info info";
-
     @variant desktop {
         grid-template-columns: minmax(250px, 1fr) minmax(250px, 1fr);
         grid-template-areas:
@@ -287,14 +276,15 @@
             "dropzone-map dropzone-map"
             "observations-graph forecasts-graph"
             "high-winds-today high-winds-today"
-            "high-winds-details high-winds-details"
-            "info info";
+            "high-winds-details high-winds-details";
     }
 }
 
 @layer base {
     :root {
         color-scheme: light;
+        /* Views of the weather page end here on mobile. */
+        --bottom-bar-height: calc(--spacing(14) + env(safe-area-inset-bottom));
     }
 
     /* Dark sky palette; derived fills and map controls inherit these roles. */

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openDisplayControls } from "./mobile-view.ts";
 
 test.beforeEach(async ({ page, baseURL }) => {
     await page.route("**/*", (route) => {
@@ -14,6 +15,7 @@ test("fullscreen toggle targets the whole page and follows external exits", asyn
     page,
 }) => {
     await page.goto("/dz/?lat=62&lon=25&name=Test");
+    await openDisplayControls(page);
     const toggle = page.getByRole("button", { name: "Enter fullscreen" });
     await toggle.click();
     await expect
@@ -45,6 +47,7 @@ test("fullscreen is hidden when the browser does not support it", async ({
         Object.defineProperty(document, "fullscreenEnabled", { value: false });
     });
     await page.goto("/dz/?lat=62&lon=25&name=Test");
+    await openDisplayControls(page);
     await expect(page.locator(".page-header")).toBeVisible();
     await expect(page.locator(".fullscreen-toggle")).toHaveCount(0);
 });
@@ -53,6 +56,7 @@ test("a rejected fullscreen request can be retried", async ({ page }) => {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto("/dz/?lat=62&lon=25&name=Test");
+    await openDisplayControls(page);
     await page.evaluate(() => {
         document.documentElement.requestFullscreen = () =>
             Promise.reject(new Error("Fullscreen denied"));

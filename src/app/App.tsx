@@ -30,11 +30,10 @@ import {
     STALE_FORECASTS,
     WIND_SOURCE,
 } from "#app/weather/state.ts";
-import { Info } from "#app/app/Info.tsx";
+import { BottomBar } from "#app/app/BottomBar.tsx";
+import { IS_MOBILE, MOBILE_VIEW, viewClass } from "#app/state/mobileView.ts";
 import { FloatingMenuButton, SideMenu } from "#app/app/SideMenu.tsx";
-import { ThemeToggle } from "#app/app/ThemeToggle.tsx";
-import { WakeLockToggle } from "#app/app/WakeLockToggle.tsx";
-import { FullscreenToggle } from "#app/app/FullscreenToggle.tsx";
+import { DisplayControls } from "#app/app/DisplayControls.tsx";
 import { Title } from "#app/app/Title.tsx";
 import { useRef, useState } from "preact/hooks";
 import { updateWeatherData } from "#app/weather/refresh.ts";
@@ -120,6 +119,9 @@ export function App() {
     const [retrying, setRetrying] = useState(false);
     const manualEditorRef = useRef<ManualModeHandle>(null);
 
+    // The map covers the page, so what is under it must not take the focus.
+    const pageCovered = IS_MOBILE.value && MOBILE_VIEW.value === "jump-run";
+
     async function retryErrors() {
         setRetrying(true);
         try {
@@ -131,30 +133,50 @@ export function App() {
 
     return (
         <>
-            <AuthorCredit />
-            <ManualBanner onEdit={() => manualEditorRef.current?.open()} />
-            <div class="App content weather-areas relative m-4 mb-25 grid gap-4 pt-5 [--panel-padding:--spacing(4)] max-[550px]:m-3 max-[550px]:mb-25 max-[550px]:gap-3 max-[550px]:[--panel-padding:--spacing(3)]">
-                {ERRORS.value.length > 0 ? (
+            {pageCovered ? null : (
+                <>
+                    <AuthorCredit />
+                    <ManualBanner
+                        onEdit={() => manualEditorRef.current?.open()}
+                    />
+                </>
+            )}
+            <div class="App content weather-areas relative m-4 mb-25 flex flex-col gap-4 desktop:grid pt-5 [--panel-padding:--spacing(4)] max-[550px]:m-3 max-[550px]:mb-25 max-[550px]:gap-3 max-[550px]:[--panel-padding:--spacing(3)]">
+                {ERRORS.value.length > 0 && !pageCovered ? (
                     <ErrorList
                         errors={ERRORS.value}
                         retrying={retrying}
                         onRetry={retryErrors}
                     />
                 ) : null}
-                <header class="page-header flex min-w-0 items-start gap-3 [grid-area:title]">
+                <header
+                    class={cn(
+                        "page-header flex min-w-0 items-start gap-3 [grid-area:title]",
+                        pageCovered && "hidden",
+                    )}
+                >
                     <Title />
-                    <span class="header-controls flex shrink-0 desktop:gap-3">
-                        <ThemeToggle />
-                        <WakeLockToggle />
-                        <FullscreenToggle />
-                    </span>
+                    {IS_MOBILE.value ? null : (
+                        <DisplayControls class="header-controls gap-3" />
+                    )}
                 </header>
-                <div class={cn("clouds [grid-area:clouds]", PANEL)} id="clouds">
+                <div
+                    class={cn(
+                        "clouds [grid-area:clouds]",
+                        PANEL,
+                        viewClass("clouds"),
+                    )}
+                    id="clouds"
+                >
                     <CloudSummary />
                 </div>
                 <div
                     id="winds"
-                    class={cn("flex flex-col [grid-area:winds]", PANEL)}
+                    class={cn(
+                        "flex flex-col [grid-area:winds]",
+                        PANEL,
+                        viewClass("winds"),
+                    )}
                 >
                     <CardHeading>
                         <h2 class="h2-with-icon m-0 flex min-h-9 items-center justify-between">
@@ -174,10 +196,9 @@ export function App() {
                     forecastsTable={forecastsTable()}
                 />
                 <HighWinds />
-                <Info />
             </div>
             <SideMenu manualEditorRef={manualEditorRef} />
-            <FloatingMenuButton />
+            {IS_MOBILE.value ? <BottomBar /> : <FloatingMenuButton />}
             <Tooltips />
         </>
     );

@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { openDisplayControls } from "./mobile-view.ts";
 
 test.beforeEach(async ({ page, baseURL }) => {
     await page.route("**/*", (route) => {
@@ -68,6 +69,7 @@ test("chosen appearance persists across reloads and both pages", async ({
     );
     await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
     await page.goto("/dz/?lat=62&lon=25&name=Test");
+    await openDisplayControls(page);
     await expect(toggle).toHaveAccessibleName(
         "Appearance: Dark. Switch to System.",
     );

@@ -21,7 +21,9 @@ interface FreefallToolbarProps {
     canPosition: boolean;
     onPosition: () => void;
     fullWindow: boolean;
-    onToggleFullWindow: () => void;
+    mobile: boolean;
+    expanded: boolean;
+    onToggleExpanded: () => void;
     onShare: () => void;
     jumpRun: JumpRunControlsProps;
     jumpRunLengthMeters: number | null;
@@ -41,10 +43,12 @@ interface FreefallToolbarProps {
 
 export function FreefallToolbar({
     fullWindow,
+    mobile,
+    expanded,
     errors,
     automaticJumpRun,
     onAutomaticJumpRunChange,
-    onToggleFullWindow,
+    onToggleExpanded,
     onShare,
     canPosition,
     onPosition,
@@ -104,13 +108,14 @@ export function FreefallToolbar({
                     wingsuitReach={wingsuitReach}
                 />
                 <ToolbarWindowActions
-                    fullWindow={fullWindow}
+                    mobile={mobile}
+                    expanded={expanded}
                     automaticJumpRun={automaticJumpRun}
                     onAutomaticJumpRunChange={onAutomaticJumpRunChange}
                     onShare={onShare}
                     showErrorButton={showErrors}
                     onShowErrors={() => errorDialogRef.current?.showModal()}
-                    onToggleFullWindow={onToggleFullWindow}
+                    onToggleExpanded={onToggleExpanded}
                 />
             </div>
             {showErrors ? (

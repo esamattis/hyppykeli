@@ -1,24 +1,16 @@
 import { cn } from "#app/shared/cn.ts";
 import { t } from "#app/i18n/index.ts";
-import type { ComponentChildren } from "preact";
 
 interface DataSourceProps {
-    sources?: Array<string | null | undefined>;
-    children?: ComponentChildren;
+    sources: Array<string | null | undefined>;
     class?: string;
-    plural?: boolean;
 }
 
-export function DataSource({
-    sources = [],
-    children,
-    class: className,
-    plural = false,
-}: DataSourceProps) {
+export function DataSource({ sources, class: className }: DataSourceProps) {
     const unique = sources.filter(
         (source, index) => source && sources.indexOf(source) === index,
     );
-    if (!unique.length && !children) {
+    if (!unique.length) {
         return null;
     }
 
@@ -29,8 +21,7 @@ export function DataSource({
                 className,
             )}
         >
-            {t(plural ? "common.sources" : "common.source")}:{" "}
-            {children ?? unique.join(", ")}
+            {t("common.source")}: {unique.join(", ")}
         </small>
     );
 }

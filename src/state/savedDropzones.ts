@@ -10,7 +10,7 @@ export function saveCurrentDz(name: string | null | undefined) {
     const saved = SAVED_DZs.peek();
     const index = saved.findIndex((dz) => dz.name == name);
 
-    qp = { ...qp, name, save: undefined };
+    qp = { ...qp, name, save: undefined, view: undefined };
 
     const updated =
         index === -1

@@ -7,6 +7,7 @@ import { Help } from "#app/shared/Help.tsx";
 import { t } from "#app/i18n/index.ts";
 import { DataSource } from "#app/weather/DataSource.tsx";
 import { OpenMeteoRaw, OpenMeteoTool } from "#app/weather/UpperWindTable.tsx";
+import { viewClass } from "#app/state/mobileView.ts";
 import { useState } from "preact/hooks";
 
 export function HighWinds() {
@@ -15,7 +16,11 @@ export function HighWinds() {
     return (
         <div
             id="high-winds-today"
-            class={cn("[grid-area:high-winds-today]", PANEL)}
+            class={cn(
+                "[grid-area:high-winds-today]",
+                PANEL,
+                viewClass("winds"),
+            )}
         >
             <CardHeading>
                 <h2 class="h2-with-icon m-0 flex items-center">

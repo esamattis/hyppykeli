@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openMobileView } from "./mobile-view.ts";
 
 const upperWinds = [7000, 5500, 4200, 3000, 1500, 800, 110]
     .map((height) => `5,270,${height}`)
@@ -64,6 +65,7 @@ async function geometry(page) {
 test("canopy settings update reach and drift, validate drafts, and survive reload", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
     await page.goto(dz);
@@ -161,6 +163,7 @@ test("reach follows the jump run and disappears when its wind data is missing", 
 test("descent rates of 1 and 10 update canopy calculations and survive reopening with automatic placement enabled", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await page.goto(
         dz.replace("map_run_automatic=false", "map_run_automatic=true"),
     );

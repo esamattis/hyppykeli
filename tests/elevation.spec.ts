@@ -1,4 +1,5 @@
 import { readMapQuery, writeMapQuery } from "./map-query-helpers.ts";
+import { openMobileView } from "./mobile-view.ts";
 import { expect, test } from "@playwright/test";
 
 const label = "Hyppypaikan korkeus merenpinnasta (m)";
@@ -63,6 +64,7 @@ test.beforeEach(async ({ page, baseURL }) => {
 test("elevation input persists in the URL and clears back to the default", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await page.goto(`${dz}&elevation=100.5`);
     const open = page.getByRole("button", {
         name: "Hyppylinjan asetukset",
@@ -166,6 +168,7 @@ test("landing form includes elevation in the dropzone URL", async ({
 test("forecast heights drive map labels, wind calculations and unrestricted exit heights", async ({
     page,
 }) => {
+    await openMobileView(page, "jump-run");
     await page.goto(`${dz}&elevation=200.5&map_wind=700`);
     const result = await page.evaluate(async () => {
         const { navigateQs } = await import("/src/state/query.ts");

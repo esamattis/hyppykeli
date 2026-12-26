@@ -8,9 +8,20 @@ import { Icon } from "#app/shared/icons.tsx";
 import { t } from "#app/i18n/index.ts";
 import type { LandingDropzone } from "#app/dropzones.ts";
 
+/** Where the dropzone is, how high, and what its weather data lacks. */
+function dropzoneDetails({ municipality, limitation, qs }: LandingDropzone) {
+    const elevation =
+        qs.elevation === undefined
+            ? undefined
+            : t("title.elevation", Number(qs.elevation).toFixed(0));
+
+    const location = [municipality, elevation].filter(Boolean).join(" · ");
+    return [location, limitation?.()].filter(Boolean).join(". ");
+}
+
 function DropzoneLink({ dropzone }: { dropzone: LandingDropzone }) {
-    const { name, place, municipality, limitation } = dropzone;
-    const details = [municipality, limitation?.()].filter(Boolean).join(". ");
+    const { name, place } = dropzone;
+    const details = dropzoneDetails(dropzone);
 
     return (
         <a

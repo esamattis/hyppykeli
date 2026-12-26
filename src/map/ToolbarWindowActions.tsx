@@ -3,35 +3,42 @@ import { ToolbarButton } from "#app/shared/ToolbarButton.tsx";
 import { t } from "#app/i18n/index.ts";
 
 interface ToolbarWindowActionsProps {
-    fullWindow: boolean;
+    mobile: boolean;
+    /** Full window on desktop, full screen on mobile. */
+    expanded: boolean;
     automaticJumpRun: boolean;
     onAutomaticJumpRunChange: (checked: boolean) => void;
     onShare: () => void;
     showErrorButton: boolean;
     onShowErrors: () => void;
-    onToggleFullWindow: () => void;
+    onToggleExpanded: () => void;
+}
+
+function toggleLabel(mobile: boolean, expanded: boolean) {
+    if (mobile) {
+        return t(expanded ? "fullscreen.exit" : "fullscreen.enter");
+    }
+
+    return t(expanded ? "toolbar.restoreMap" : "toolbar.expandMap");
 }
 
 export function ToolbarWindowActions({
-    fullWindow,
+    mobile,
+    expanded,
     automaticJumpRun,
     onAutomaticJumpRunChange,
     onShare,
     showErrorButton,
     onShowErrors,
-    onToggleFullWindow,
+    onToggleExpanded,
 }: ToolbarWindowActionsProps) {
     const canShare = typeof navigator.share === "function";
 
-    const toggleLabel = fullWindow
-        ? t("toolbar.restoreMap")
-        : t("toolbar.expandMap");
-
     return (
         <div class="toolbar-window-actions ml-auto flex shrink-0 gap-1.5">
-            {fullWindow && (
+            {expanded && !mobile && (
                 <CheckboxField
-                    class="toolbar-automatic-jump-run hidden shrink-0 text-xs whitespace-nowrap @min-[900px]/dropzone-map:inline-flex"
+                    class="toolbar-automatic-jump-run shrink-0 text-xs whitespace-nowrap"
                     label={t("map.automaticUpdate")}
                     checked={automaticJumpRun}
                     onCheckedChange={onAutomaticJumpRunChange}
@@ -54,13 +61,13 @@ export function ToolbarWindowActions({
                 />
             ) : null}
             <ToolbarButton
-                label={toggleLabel}
+                label={toggleLabel(mobile, expanded)}
                 showTooltip={false}
-                icon={fullWindow ? "collapse" : "expand"}
+                icon={expanded ? "collapse" : "expand"}
                 size={20}
                 class="window-toggle shrink-0"
-                pressed={fullWindow}
-                onClick={onToggleFullWindow}
+                pressed={expanded}
+                onClick={onToggleExpanded}
             />
         </div>
     );

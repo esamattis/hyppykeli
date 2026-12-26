@@ -2,7 +2,7 @@ import { cn } from "#app/shared/cn.ts";
 
 const MESSAGE = "m-0 not-first:mt-1.5";
 
-/** Errors shown over the embedded map; the full window lists them elsewhere. */
+/** Errors shown over the map, unless it is expanded and lists them elsewhere. */
 export function MapErrors({
     driftError,
     jumpRunError,

@@ -9,8 +9,14 @@ import { QUERY_PARAMS, navigateQs } from "#app/state/query.ts";
 import { saveCurrentDz } from "#app/state/savedDropzones.ts";
 import { startLanguage } from "#app/i18n/language.ts";
 import { computed, effect } from "@preact/signals";
+import {
+    IS_MOBILE,
+    showMobileView,
+    startMobileView,
+} from "#app/state/mobileView.ts";
 import { startTooltips } from "#app/shared/tooltipEvents.ts";
 import { ANIMATIONS_RUNNING, holdAnimations } from "#app/state/animations.ts";
+import type { MobileView } from "#app/state/mobileView.ts";
 
 let started = false;
 
@@ -135,13 +141,31 @@ function findFragmentTarget(fragment: string) {
     }
 }
 
+/** The mobile views of the cards that can be linked to. */
+const FRAGMENT_VIEWS: Record<string, MobileView | undefined> = {
+    "#winds": "winds",
+    "#high-winds-today": "winds",
+    "#observations-graph": "charts",
+    "#forecasts-graph": "charts",
+    "#clouds": "clouds",
+    "#dropzone-map": "jump-run",
+};
+
 function scrollToFragment() {
     const fragment = location.hash;
     if (!fragment) {
         return;
     }
 
-    findFragmentTarget(fragment)?.scrollIntoView();
+    const view = FRAGMENT_VIEWS[fragment];
+    if (IS_MOBILE.value && view) {
+        showMobileView(view);
+    }
+
+    // Wait for the view to render.
+    requestAnimationFrame(() => {
+        findFragmentTarget(fragment)?.scrollIntoView();
+    });
 }
 
 /** Refresh weather when its query settings change; map edits only update the URL. */
@@ -208,6 +232,7 @@ export function startApp() {
     // The order is the order the listeners and effects are registered in.
     startLanguage();
     startWakeLock();
+    startMobileView();
     startTheme();
     startAnimationPlayback();
     reportApiCacheErrors();

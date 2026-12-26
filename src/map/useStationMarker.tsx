@@ -185,7 +185,16 @@ function flyToStation(
 
     leafletMap.once("moveend", () => {
         // Check first: removing the map can also end a movement.
-        if (isCurrent() && leafletMap.getCenter().equals(target, 1e-8)) {
+        if (!isCurrent()) {
+            return;
+        }
+
+        // A map with an odd width or height is centered half a pixel off.
+        const offset = leafletMap
+            .project(leafletMap.getCenter())
+            .distanceTo(leafletMap.project(target));
+
+        if (offset <= 1) {
             onArrive();
         }
     });

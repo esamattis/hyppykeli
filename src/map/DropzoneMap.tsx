@@ -35,12 +35,16 @@ import {
     STATION_NAME,
     weatherSourceLabel,
 } from "#app/weather/state.ts";
-import { PANEL } from "#app/shared/panel.ts";
+import { mapSectionClass } from "#app/map/mapSection.ts";
 import { WIDE_MAP_CONTROLS } from "#app/map/controlStyles.ts";
 import { useRef } from "preact/hooks";
 
-/** Fills the card, or the whole window. Queried by the controls inside. */
-function frameClass(fullWindow: boolean) {
+/** Fills the card, the whole window or the mobile view. Queried by the controls inside. */
+function frameClass(mobile: boolean, fullWindow: boolean) {
+    if (mobile) {
+        return "map-frame full-window @container/dropzone-map relative isolate flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-surface";
+    }
+
     return cn(
         "map-frame @container/dropzone-map isolate overflow-hidden",
         fullWindow
@@ -93,10 +97,8 @@ export function DropzoneMap() {
         (value) => typeof value === "string",
     );
 
-    const [fullWindow, setFullWindow] = useFullWindow(
-        placingDirection,
-        leaveDirectionMode,
-    );
+    const { mobile, fullWindow, expanded, shown, toggleExpanded } =
+        useFullWindow(placingDirection, leaveDirectionMode);
 
     const now = useCurrentMinute();
 
@@ -177,27 +179,37 @@ export function DropzoneMap() {
     useErrorLogging(driftError, jumpRunError, shareError, automaticRunMissing);
 
     const focusStation = () => {
-        void focusMapAt(stationCoordinates, { scroll: false });
+        focusMapAt(stationCoordinates);
     };
 
     return (
         <section
-            class={cn("DropzoneMap relative [grid-area:dropzone-map]", PANEL)}
+            class={cn("DropzoneMap", mapSectionClass())}
             id="dropzone-map"
             aria-label={t("map.region")}
         >
-            <MapHeading
-                automaticJumpRun={automaticJumpRun}
-                onAutomaticJumpRunChange={jumpRun.changeAutomaticJumpRun}
-                weatherSource={
-                    ground ? weatherSourceLabel(ground.source) : null
-                }
-                jumpRunError={jumpRunError}
-            />
-            <div class="map-layout grid grid-cols-1 gap-4">
+            {mobile && expanded ? null : (
+                <MapHeading
+                    compact={mobile}
+                    automaticJumpRun={automaticJumpRun}
+                    onAutomaticJumpRunChange={jumpRun.changeAutomaticJumpRun}
+                    weatherSource={
+                        ground ? weatherSourceLabel(ground.source) : null
+                    }
+                    jumpRunError={jumpRunError}
+                />
+            )}
+            <div
+                class={cn(
+                    "map-layout",
+                    mobile
+                        ? "flex min-h-0 flex-1 flex-col"
+                        : "grid grid-cols-1 gap-4",
+                )}
+            >
                 <div
                     class={cn(
-                        frameClass(fullWindow),
+                        frameClass(mobile, fullWindow),
                         satellite && SATELLITE_COLORS,
                         placingDirection && DIRECTION_SETTING,
                         draggingMap && "map-dragging",
@@ -211,6 +223,8 @@ export function DropzoneMap() {
                         leafletInstance={leafletInstance}
                         satellite={satellite}
                         fullWindow={fullWindow}
+                        mobile={mobile}
+                        expanded={expanded}
                         errors={fullWindowErrors}
                         windLevels={{
                             levels: getWindLevelOptions(
@@ -223,9 +237,7 @@ export function DropzoneMap() {
                             selectedWind,
                         )}
                         onShare={share}
-                        onToggleFullWindow={() =>
-                            setFullWindow((expanded) => !expanded)
-                        }
+                        onToggleExpanded={toggleExpanded}
                     />
                     <div
                         class={cn(
@@ -233,13 +245,13 @@ export function DropzoneMap() {
                             WIDE_MAP_CONTROLS,
                             fullWindow &&
                                 "flex min-h-0 flex-1 [container:fullscreen-map/size]",
-                            mapVisible
+                            mapVisible && shown
                                 ? "map-visible"
                                 : "[--animation-play-state:paused]",
                             placingDirection && DIRECTION_SETTING,
                         )}
                     >
-                        {!fullWindow ? (
+                        {!expanded ? (
                             <MapErrors
                                 driftError={driftError}
                                 jumpRunError={viewportJumpRunError}
@@ -268,7 +280,7 @@ export function DropzoneMap() {
                                 ? t("common.waitingCoordinates")
                                 : null}
                         </div>
-                        {coordinates ? (
+                        {coordinates && shown ? (
                             <MapWindOverlay
                                 wind={selectedWind}
                                 satellite={satellite}

@@ -462,6 +462,7 @@ export function weatherSettingsKey() {
             Object.entries(QUERY_PARAMS.value).filter(
                 ([key]) =>
                     !key.startsWith("map_") &&
+                    key !== "view" &&
                     key !== "MANUAL_upper_winds" &&
                     !key.startsWith("MANUAL_ground_") &&
                     key !== "elevation" &&
