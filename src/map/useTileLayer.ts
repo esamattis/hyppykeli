@@ -17,7 +17,7 @@ const SATELLITE_TILES = {
 /** Show street or satellite tiles on the map. */
 export function useTileLayer(
     leafletInstance: LeafletMap | null,
-    leafletRef: RefObject<LeafletMap>,
+    leafletRef: RefObject<LeafletMap | null>,
     satellite: boolean,
 ) {
     useEffect(() => {

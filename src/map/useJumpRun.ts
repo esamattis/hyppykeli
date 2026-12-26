@@ -28,7 +28,7 @@ export type JumpRun = ReturnType<typeof useJumpRun>;
 
 interface JumpRunOptions {
     leafletInstance: LeafletMap | null;
-    leafletRef: RefObject<LeafletMap>;
+    leafletRef: RefObject<LeafletMap | null>;
     fullWindow: boolean;
     /** Current minute, which selects the forecast hour. */
     now: number;

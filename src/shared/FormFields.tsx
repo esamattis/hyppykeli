@@ -4,7 +4,13 @@ import { Help } from "#app/shared/Help.tsx";
 import { Icon } from "#app/shared/icons.tsx";
 import { t } from "#app/i18n/index.ts";
 import { useRef } from "preact/hooks";
-import type { ComponentChildren, JSX, Ref } from "preact";
+import type {
+    ClipboardEventHandler,
+    ComponentChildren,
+    InputEventHandler,
+    LooseInputHTMLAttributes,
+    Ref,
+} from "preact";
 
 interface FormFieldProps {
     id: string;
@@ -24,18 +30,18 @@ interface FieldHelpProps {
 }
 
 type NumberInputProps = Omit<
-    JSX.InputHTMLAttributes<HTMLInputElement>,
-    "type" | "onInput" | "ref"
+    LooseInputHTMLAttributes<HTMLInputElement>,
+    "type" | "role" | "onInput" | "ref"
 > & {
     inputRef?: Ref<HTMLInputElement>;
     onDraftChange?: (value: string) => void;
     onValueChange?: (value: number, input: HTMLInputElement) => void;
-    onInput?: JSX.InputEventHandler<HTMLInputElement>;
+    onInput?: InputEventHandler<HTMLInputElement>;
 };
 
 type CheckboxFieldProps = Omit<
-    JSX.InputHTMLAttributes<HTMLInputElement>,
-    "type" | "class" | "className" | "children" | "onChange"
+    LooseInputHTMLAttributes<HTMLInputElement>,
+    "type" | "role" | "class" | "className" | "children" | "onChange"
 > & {
     label: ComponentChildren;
     class?: string;
@@ -57,9 +63,9 @@ interface ClearableInputProps {
     step?: string;
     min?: number;
     max?: number;
-    onInput: JSX.InputEventHandler<HTMLInputElement>;
+    onInput: InputEventHandler<HTMLInputElement>;
     onClear: () => void;
-    onPaste?: JSX.ClipboardEventHandler<HTMLInputElement>;
+    onPaste?: ClipboardEventHandler<HTMLInputElement>;
 }
 
 const FIELD_LAYOUTS = {
@@ -186,6 +192,27 @@ export function ClearableInput({
         inputRef.current?.focus();
     }
 
+    const sharedInputProps = {
+        ref: inputRef,
+        class: cn(
+            "w-full",
+            compact ? "min-h-9 min-w-0 p-1.5" : "py-2 pr-9.5 pl-2.5",
+            compact && value && "pr-5.5",
+            inputClass,
+        ),
+        id: id ?? name,
+        name,
+        "aria-label": ariaLabel,
+        placeholder,
+        step,
+        min,
+        max,
+        value,
+        required,
+        onInput,
+        onPaste,
+    };
+
     return (
         <div
             class={cn(
@@ -193,27 +220,11 @@ export function ClearableInput({
                 !compact && "w-full",
             )}
         >
-            <input
-                ref={inputRef}
-                class={cn(
-                    "w-full",
-                    compact ? "min-h-9 min-w-0 p-1.5" : "py-2 pr-9.5 pl-2.5",
-                    compact && value && "pr-5.5",
-                    inputClass,
-                )}
-                id={id ?? name}
-                type={type}
-                name={name}
-                aria-label={ariaLabel}
-                placeholder={placeholder}
-                step={step}
-                min={min}
-                max={max}
-                value={value}
-                required={required}
-                onInput={onInput}
-                onPaste={onPaste}
-            />
+            {type === "number" ? (
+                <input {...sharedInputProps} type="number" />
+            ) : (
+                <input {...sharedInputProps} type="text" />
+            )}
             {value ? (
                 <Button
                     class={cn(

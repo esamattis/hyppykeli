@@ -5,7 +5,7 @@ import type { RefObject } from "preact";
  * Let Escape close an open popover before anything else handles the key.
  * Call listen() when the popover opens and stop() when it closes.
  */
-export function useEscapeToHide(popoverRef: RefObject<HTMLElement>) {
+export function useEscapeToHide(popoverRef: RefObject<HTMLElement | null>) {
     const listenerRef = useRef<((event: KeyboardEvent) => void) | null>(null);
 
     function stop() {

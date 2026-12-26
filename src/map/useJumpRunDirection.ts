@@ -23,7 +23,7 @@ const MINIMUM_DRAG_RADIUS_PIXELS = 40;
 
 interface JumpRunDirectionOptions {
     state: JumpRunState;
-    leafletRef: RefObject<LeafletMap>;
+    leafletRef: RefObject<LeafletMap | null>;
     calculation: JumpRunCalculation;
     calculateJumpRun: (
         winds: WindAtHeight[],

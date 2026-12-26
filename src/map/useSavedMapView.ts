@@ -60,7 +60,7 @@ export function useSavedMapView() {
 /** Move the map when the saved view changes from outside, such as Back. */
 export function useRestoreMapView(
     leafletInstance: LeafletMap | null,
-    leafletRef: RefObject<LeafletMap>,
+    leafletRef: RefObject<LeafletMap | null>,
     coordinates: string | null | undefined,
     { zoom, center, isLastSavedView }: ReturnType<typeof useSavedMapView>,
 ) {

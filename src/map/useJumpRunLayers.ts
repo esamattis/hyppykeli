@@ -19,8 +19,8 @@ import type { RefObject } from "preact";
  */
 export function useJumpRunLayers(
     leafletInstance: LeafletMap | null,
-    leafletRef: RefObject<LeafletMap>,
-    containerRef: RefObject<HTMLDivElement>,
+    leafletRef: RefObject<LeafletMap | null>,
+    containerRef: RefObject<HTMLDivElement | null>,
     satellite: boolean,
     {
         jumpRunStart,

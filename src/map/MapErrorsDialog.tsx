@@ -3,7 +3,7 @@ import { t } from "#app/i18n/index.ts";
 import type { RefObject } from "preact";
 
 interface MapErrorsDialogProps {
-    dialogRef: RefObject<HTMLDialogElement>;
+    dialogRef: RefObject<HTMLDialogElement | null>;
     titleId: string;
     errors: string[];
 }

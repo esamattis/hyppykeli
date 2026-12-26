@@ -20,7 +20,7 @@ import type { RefObject } from "preact";
 interface AutomaticJumpRunOptions {
     state: JumpRunState;
     leafletInstance: LeafletMap | null;
-    leafletRef: RefObject<LeafletMap>;
+    leafletRef: RefObject<LeafletMap | null>;
     landingCoordinates: LatLngLiteral | null;
     averageWind: MapWindLevel;
     freefallWinds: WindAtHeight[];

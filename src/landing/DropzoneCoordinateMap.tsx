@@ -1,5 +1,5 @@
 import type { LatLngTuple } from "leaflet";
-import type { JSX } from "preact";
+import type { TargetedMouseEvent } from "preact";
 import { useState } from "preact/hooks";
 import { t } from "#app/i18n/index.ts";
 import type { PlaceSearchResult } from "#app/landing/api.ts";
@@ -12,7 +12,7 @@ import { Icon } from "#app/shared/icons.tsx";
 function useGeolocation(onPosition: (position: LatLngTuple) => void) {
     const [locating, setLocating] = useState(false);
 
-    function getLocation(event: JSX.TargetedMouseEvent<HTMLButtonElement>) {
+    function getLocation(event: TargetedMouseEvent<HTMLButtonElement>) {
         event.stopPropagation();
         setLocating(true);
 

@@ -24,7 +24,7 @@ import type { RefObject } from "preact";
 /** Show the weather station, and fly to it when another view asks for it. */
 export function useStationMarker(
     leafletInstance: LeafletMap | null,
-    leafletRef: RefObject<LeafletMap>,
+    leafletRef: RefObject<LeafletMap | null>,
     satellite: boolean,
 ) {
     const stationMarkerRef = useRef<Marker>(null);

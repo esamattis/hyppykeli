@@ -11,7 +11,7 @@ interface FreefallFieldsProps {
     exitHeight: number;
     openingDraft: string;
     speedDraft: string;
-    openingRef?: RefObject<HTMLInputElement>;
+    openingRef?: RefObject<HTMLInputElement | null>;
     tableCells?: boolean;
     onDraftChange: (field: keyof JumpRunJumper, value: string) => void;
     onChange: (field: keyof JumpRunJumper, value: number) => void;

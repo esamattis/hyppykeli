@@ -1,6 +1,6 @@
 import { useState } from "preact/hooks";
 import type { Dispatch, StateUpdater } from "preact/hooks";
-import type { JSX } from "preact";
+import type { TargetedClipboardEvent, TargetedEvent } from "preact";
 
 const EMPTY_FIELDS = {
     name: "",
@@ -26,7 +26,7 @@ export type DropzoneForm = ReturnType<typeof useDropzoneFields>;
 export function useDropzoneFields() {
     const [fields, setFields] = useState(EMPTY_FIELDS);
 
-    function updateField(event: JSX.TargetedEvent<HTMLInputElement>) {
+    function updateField(event: TargetedEvent<HTMLInputElement>) {
         const { name, value } = event.currentTarget;
         setFields((current) => ({ ...current, [name]: value }));
     }
@@ -36,9 +36,7 @@ export function useDropzoneFields() {
     }
 
     /** Fill both coordinate fields when a "lat, lon" pair is pasted. */
-    function pasteCoordinates(
-        event: JSX.TargetedClipboardEvent<HTMLInputElement>,
-    ) {
+    function pasteCoordinates(event: TargetedClipboardEvent<HTMLInputElement>) {
         const text = event.clipboardData?.getData("text");
         if (!text?.includes(",")) {
             return;

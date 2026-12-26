@@ -1,5 +1,5 @@
 import { ClearableInput, FormField } from "#app/shared/FormFields.tsx";
-import type { ComponentChildren, JSX } from "preact";
+import type { ClipboardEventHandler, ComponentChildren } from "preact";
 import type {
     DropzoneFieldName,
     DropzoneForm,
@@ -17,7 +17,7 @@ interface DropzoneFieldProps {
     step?: string;
     min?: number;
     max?: number;
-    onPaste?: JSX.ClipboardEventHandler<HTMLInputElement>;
+    onPaste?: ClipboardEventHandler<HTMLInputElement>;
     /** Shown between the input and the help text. */
     children?: ComponentChildren;
     help?: ComponentChildren;

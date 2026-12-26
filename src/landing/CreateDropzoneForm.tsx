@@ -10,7 +10,7 @@ import { t } from "#app/i18n/index.ts";
 import { useEffect, useRef } from "preact/hooks";
 import type { LandingCoordinateSelection } from "#app/landing/api.ts";
 import type { StationSource } from "#app/landing/useNearbyStations.ts";
-import type { JSX } from "preact";
+import type { TargetedEvent, TargetedSubmitEvent } from "preact";
 
 /**
  * Whether an input must not appear in the dropzone URL: empty values, form-only
@@ -59,13 +59,13 @@ export function CreateDropzoneForm({
 
     const trackedForm = {
         ...form,
-        updateField(event: JSX.TargetedEvent<HTMLInputElement>) {
+        updateField(event: TargetedEvent<HTMLInputElement>) {
             forgetSuggestion(event.currentTarget.name);
             form.updateField(event);
         },
     };
 
-    function submitForm(event: JSX.TargetedSubmitEvent<HTMLFormElement>) {
+    function submitForm(event: TargetedSubmitEvent<HTMLFormElement>) {
         const inputs =
             event.currentTarget.querySelectorAll<HTMLInputElement>(
                 "input[name]",

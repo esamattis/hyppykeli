@@ -2,7 +2,7 @@ import { searchPlaces } from "#app/landing/api.ts";
 import { LANGUAGE } from "#app/i18n/language.ts";
 import { useEffect, useRef, useState } from "preact/hooks";
 import type { PlaceSearchResult } from "#app/landing/api.ts";
-import type { JSX } from "preact";
+import type { TargetedSubmitEvent } from "preact";
 
 type SearchMessage = "landing.searchEmpty" | "landing.searchError";
 
@@ -44,7 +44,7 @@ export function usePlaceSearch(
         return places;
     }
 
-    async function search(event: JSX.TargetedSubmitEvent<HTMLFormElement>) {
+    async function search(event: TargetedSubmitEvent<HTMLFormElement>) {
         event.preventDefault();
         const text = query.trim();
         if (!text || busy || disabled) {

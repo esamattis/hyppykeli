@@ -5,7 +5,7 @@ import type { RefObject } from "preact";
 /** Enable the Leaflet controls that fit the full-window and direction modes. */
 export function useMapInteractionModes(
     leafletInstance: LeafletMap | null,
-    leafletRef: RefObject<LeafletMap>,
+    leafletRef: RefObject<LeafletMap | null>,
     fullWindow: boolean,
     placingDirection: boolean,
 ) {

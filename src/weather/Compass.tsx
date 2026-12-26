@@ -118,7 +118,7 @@ function calculateNeedleLength(gust: number): number {
 
 /** Whether the compass is on screen in a visible tab. */
 function useCompassRunning(
-    compassRef: RefObject<HTMLDivElement>,
+    compassRef: RefObject<HTMLDivElement | null>,
     floating: boolean,
 ) {
     const [running, setRunning] = useState(false);

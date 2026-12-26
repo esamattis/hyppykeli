@@ -11,7 +11,7 @@ import type { RefObject } from "preact";
  */
 export function useMapGestures(
     leafletInstance: LeafletMap | null,
-    leafletRef: RefObject<LeafletMap>,
+    leafletRef: RefObject<LeafletMap | null>,
     placingDirection: boolean,
     leaveDirectionMode: () => void,
     jumpRun: JumpRun,

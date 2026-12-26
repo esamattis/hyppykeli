@@ -50,8 +50,8 @@ function placeMenu(menu: HTMLElement, trigger: HTMLElement) {
  * Returns a function that positions the menu right away.
  */
 export function useMenuPosition(
-    rootRef: RefObject<HTMLElement>,
-    menuRef: RefObject<HTMLElement>,
+    rootRef: RefObject<HTMLElement | null>,
+    menuRef: RefObject<HTMLElement | null>,
     open: boolean,
 ) {
     function position() {

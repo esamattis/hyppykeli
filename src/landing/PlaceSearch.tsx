@@ -2,7 +2,7 @@ import { Button } from "#app/shared/Button.tsx";
 import { usePlaceSearch } from "#app/landing/usePlaceSearch.ts";
 import { t } from "#app/i18n/index.ts";
 import type { PlaceSearchResult } from "#app/landing/api.ts";
-import type { JSX } from "preact";
+import type { TargetedEvent } from "preact";
 
 function SearchResults({
     results,
@@ -58,7 +58,7 @@ export function PlaceSearch({
                         type="search"
                         value={query}
                         disabled={disabled}
-                        onInput={(event: JSX.TargetedEvent<HTMLInputElement>) =>
+                        onInput={(event: TargetedEvent<HTMLInputElement>) =>
                             setQuery(event.currentTarget.value)
                         }
                     />

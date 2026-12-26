@@ -19,7 +19,7 @@ import type { Map as LeafletMap } from "leaflet";
 import type { RefObject } from "preact";
 
 interface LeafletMapOptions {
-    containerRef: RefObject<HTMLDivElement>;
+    containerRef: RefObject<HTMLDivElement | null>;
     /** "lat,lon" of the forecast; the map is recreated when they change. */
     coordinates: string | null | undefined;
     fullWindow: boolean;
@@ -129,7 +129,7 @@ export function useLeafletMap({
 
 /** Whether any part of the map is on screen. */
 function useMapVisibility(
-    containerRef: RefObject<HTMLDivElement>,
+    containerRef: RefObject<HTMLDivElement | null>,
     coordinates: string | null | undefined,
 ) {
     const [mapVisible, setMapVisible] = useState(false);

@@ -155,73 +155,82 @@ function closeMenuOnLinkClick(e: MouseEvent) {
 export function SideMenu({
     manualEditorRef,
 }: {
-    manualEditorRef: RefObject<ManualModeHandle>;
+    manualEditorRef: RefObject<ManualModeHandle | null>;
 }) {
     return (
-        <aside
-            id="side-menu"
-            aria-label={t("menu.label")}
-            inert={!MENU_OPEN.value}
-            class={cn(
-                "SideMenu side-menu fixed inset-y-0 right-0 z-200 flex w-[min(360px,calc(100vw-48px))] flex-col overflow-hidden overscroll-contain border-l border-border bg-surface shadow-floating",
-                "transition-[translate,visibility] duration-250 ease-[ease] will-change-[translate] motion-reduce:transition-none",
-                MENU_OPEN.value
-                    ? "visible open translate-x-0"
-                    : "invisible translate-x-full",
-            )}
-            onClick={closeMenuOnLinkClick}
-        >
-            <header class="menu-header sticky top-0 z-1 flex shrink-0 items-center justify-between gap-4 border-b border-border bg-surface p-6">
-                <div>
-                    <span class="menu-brand text-xs font-bold tracking-[0.12em] text-primary uppercase">
-                        Hyppykeli
-                    </span>
-                    <h1 class="mx-0 mt-1 mb-0 text-2xl wrap-anywhere">
-                        {NAME.value}
-                    </h1>
-                </div>
-                <Button
-                    class="menu-close grid size-10 shrink-0 place-items-center rounded-full bg-surface-soft p-0"
-                    type="button"
-                    aria-label={t("menu.close")}
-                    onClick={closeMenu}
-                >
-                    <Icon name="close" size={20} />
-                </Button>
-            </header>
-            <div class="menu-content min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
-                <DropzoneSection />
-                <LanguageSection />
-                <footer
-                    class={cn(
-                        SECTION,
-                        "menu-footer grid grid-cols-2 gap-2.5 text-xs",
-                    )}
-                >
+        <>
+            <aside
+                id="side-menu"
+                aria-label={t("menu.label")}
+                inert={!MENU_OPEN.value}
+                class={cn(
+                    "SideMenu side-menu fixed inset-y-0 right-0 z-200 flex w-[min(360px,calc(100vw-48px))] flex-col overflow-hidden overscroll-contain border-l border-border bg-surface shadow-floating",
+                    "transition-[translate,visibility] duration-250 ease-[ease] will-change-[translate] motion-reduce:transition-none",
+                    MENU_OPEN.value
+                        ? "visible open translate-x-0"
+                        : "invisible translate-x-full",
+                )}
+                onClick={closeMenuOnLinkClick}
+            >
+                <header class="menu-header sticky top-0 z-1 flex shrink-0 items-center justify-between gap-4 border-b border-border bg-surface p-6">
+                    <div>
+                        <span class="menu-brand text-xs font-bold tracking-[0.12em] text-primary uppercase">
+                            Hyppykeli
+                        </span>
+                        <h1 class="mx-0 mt-1 mb-0 text-2xl wrap-anywhere">
+                            {NAME.value}
+                        </h1>
+                    </div>
                     <Button
-                        class={FOOTER_BUTTON}
+                        class="menu-close grid size-10 shrink-0 place-items-center rounded-full bg-surface-soft p-0"
                         type="button"
-                        onClick={resetCurrentDz}
+                        aria-label={t("menu.close")}
+                        onClick={closeMenu}
                     >
-                        {t("menu.reset")}
+                        <Icon name="close" size={20} />
                     </Button>
-                    <ManualMode
-                        editorRef={manualEditorRef}
-                        buttonClass={FOOTER_BUTTON}
-                        onOpen={closeMenu}
-                    />
-                </footer>
-            </div>
-            <div class="menu-bottom shrink-0 px-6 pt-5 pb-[calc(--spacing(5)+env(safe-area-inset-bottom))]">
-                <a
-                    class="menu-home grid min-h-14 w-[calc((100%-(--spacing(2.5)))/2)] place-items-center rounded-sm border border-border bg-surface-soft px-3.5 text-xs font-semibold text-primary no-underline transition-[background-color] duration-150 hover:bg-surface-hover"
-                    href="/?no_redirect=1"
-                    onClick={forgetPreviousDropzone}
-                >
-                    {t("menu.home")}
-                </a>
-            </div>
-        </aside>
+                </header>
+                <div class="menu-content min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-4">
+                    <DropzoneSection />
+                    <LanguageSection />
+                    <footer
+                        class={cn(
+                            SECTION,
+                            "menu-footer grid grid-cols-2 gap-2.5 text-xs",
+                        )}
+                    >
+                        <Button
+                            class={FOOTER_BUTTON}
+                            type="button"
+                            onClick={resetCurrentDz}
+                        >
+                            {t("menu.reset")}
+                        </Button>
+                        <div class="ManualMode developer-controls min-w-0">
+                            <Button
+                                class={FOOTER_BUTTON}
+                                type="button"
+                                aria-haspopup="dialog"
+                                aria-controls="developer-mode"
+                                onClick={() => manualEditorRef.current?.open()}
+                            >
+                                {t("manual.title")}
+                            </Button>
+                        </div>
+                    </footer>
+                </div>
+                <div class="menu-bottom shrink-0 px-6 pt-5 pb-[calc(--spacing(5)+env(safe-area-inset-bottom))]">
+                    <a
+                        class="menu-home grid min-h-14 w-[calc((100%-(--spacing(2.5)))/2)] place-items-center rounded-sm border border-border bg-surface-soft px-3.5 text-xs font-semibold text-primary no-underline transition-[background-color] duration-150 hover:bg-surface-hover"
+                        href="/?no_redirect=1"
+                        onClick={forgetPreviousDropzone}
+                    >
+                        {t("menu.home")}
+                    </a>
+                </div>
+            </aside>
+            <ManualMode editorRef={manualEditorRef} onOpen={closeMenu} />
+        </>
     );
 }
 

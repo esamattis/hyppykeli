@@ -10,7 +10,7 @@ import type { RefObject, ComponentChildren } from "preact";
  * Scroll locking follows :modal in base.css, including Escape and unmounts.
  */
 export function Dialog(props: {
-    dialogRef: RefObject<HTMLDialogElement>;
+    dialogRef: RefObject<HTMLDialogElement | null>;
     id?: string;
     class?: string;
     labelledBy?: string;

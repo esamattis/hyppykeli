@@ -12,7 +12,7 @@ import type { RefObject } from "preact";
 
 interface JumpRunViewOptions {
     leafletInstance: LeafletMap | null;
-    leafletRef: RefObject<LeafletMap>;
+    leafletRef: RefObject<LeafletMap | null>;
     fullWindow: boolean;
     jumpRunStart: LatLngLiteral | null;
     jumpRunSettings: JumpRunSettings;

@@ -40,7 +40,7 @@ import type {
     GroundKey,
     ManualObservationInput,
 } from "#app/manual/groundInputs.ts";
-import type { RefObject, JSX } from "preact";
+import type { RefObject, TargetedEvent } from "preact";
 
 export interface ManualModeHandle {
     open: () => void;
@@ -127,7 +127,7 @@ export function ManualBanner({ onEdit }: { onEdit: () => void }) {
     }
 
     return (
-        <aside
+        <div
             class="ManualBanner developer-banner mx-4 mt-4 mb-0 flex flex-wrap items-center justify-between gap-3 rounded-panel border-2 border-warning bg-surface px-4 py-3 max-[550px]:mx-3 max-[550px]:mt-3"
             role="status"
         >
@@ -147,15 +147,13 @@ export function ManualBanner({ onEdit }: { onEdit: () => void }) {
                     {t("manual.restore")}
                 </Button>
             </div>
-        </aside>
+        </div>
     );
 }
 
 export function ManualMode(props: {
     onOpen: () => void;
-    /** Classes of the button that opens the editor. */
-    buttonClass?: string;
-    editorRef: RefObject<ManualModeHandle>;
+    editorRef: RefObject<ManualModeHandle | null>;
 }) {
     const fieldId = useId();
     const dialogRef = useRef<HTMLDialogElement>(null);
@@ -339,126 +337,111 @@ export function ManualMode(props: {
     }
 
     return (
-        <>
-            <div class="ManualMode developer-controls min-w-0">
+        <Dialog
+            class="ManualMode max-h-[calc(100dvh-24px)] w-[520px] pr-16"
+            dialogRef={dialogRef}
+            id="developer-mode"
+            labelledBy="developer-mode-title"
+        >
+            <h2 class="mt-0 mb-3" id="developer-mode-title">
+                {t("manual.title")}
+            </h2>
+            <p>{t("manual.description")}</p>
+            <div class="developer-actions mt-5 flex flex-wrap gap-2.5">
+                <Button type="button" onClick={captureCurrentValues}>
+                    {t("manual.capture")}
+                </Button>
+                <Button type="button" onClick={copyCurrentUrl}>
+                    {t("manual.copyUrl")}
+                </Button>
                 <Button
-                    class={props.buttonClass}
                     type="button"
-                    aria-haspopup="dialog"
-                    aria-controls="developer-mode"
-                    onClick={open}
+                    onClick={() => {
+                        clearOverrides();
+                        dialogRef.current?.close();
+                    }}
                 >
-                    {t("manual.title")}
+                    {t("manual.clear")}
                 </Button>
             </div>
-            <Dialog
-                class="ManualMode max-h-[calc(100dvh-24px)] w-[520px] pr-16"
-                dialogRef={dialogRef}
-                id="developer-mode"
-                labelledBy="developer-mode-title"
-            >
-                <h2 class="mt-0 mb-3" id="developer-mode-title">
-                    {t("manual.title")}
-                </h2>
-                <p>{t("manual.description")}</p>
-                <div class="developer-actions mt-5 flex flex-wrap gap-2.5">
-                    <Button type="button" onClick={captureCurrentValues}>
-                        {t("manual.capture")}
-                    </Button>
-                    <Button type="button" onClick={copyCurrentUrl}>
-                        {t("manual.copyUrl")}
-                    </Button>
-                    <Button
-                        type="button"
-                        onClick={() => {
-                            clearOverrides();
-                            dialogRef.current?.close();
-                        }}
-                    >
-                        {t("manual.clear")}
-                    </Button>
-                </div>
-                <p>{t("manual.immediate")}</p>
-                {status && <p role="status">{status}</p>}
-                {copyUrl && (
-                    <FormField
+            <p>{t("manual.immediate")}</p>
+            {status && <p role="status">{status}</p>}
+            {copyUrl && (
+                <FormField
+                    id={`${fieldId}-share`}
+                    label={t("manual.shareUrl")}
+                    layout="stacked"
+                    class="manual-field"
+                    labelClassName={FIELD_LABEL}
+                >
+                    <input
+                        class="w-full min-w-0"
                         id={`${fieldId}-share`}
-                        label={t("manual.shareUrl")}
+                        type="text"
+                        readOnly={true}
+                        value={copyUrl}
+                        onFocus={(event) => event.currentTarget.select()}
+                    />
+                </FormField>
+            )}
+            <form onSubmit={(event: SubmitEvent) => event.preventDefault()}>
+                <div class="developer-fields grid gap-3.5">
+                    <FormField
+                        id={`${fieldId}-metar`}
+                        label={t("manual.metar")}
                         layout="stacked"
                         class="manual-field"
                         labelClassName={FIELD_LABEL}
                     >
-                        <input
-                            class="w-full min-w-0"
-                            id={`${fieldId}-share`}
-                            type="text"
-                            readOnly={true}
-                            value={copyUrl}
-                            onFocus={(event) => event.currentTarget.select()}
+                        <textarea
+                            class="min-h-[100px] w-full min-w-0 resize-y font-mono"
+                            id={`${fieldId}-metar`}
+                            name="MANUAL_metar"
+                            value={values.MANUAL_metar ?? ""}
+                            onInput={(
+                                event: TargetedEvent<HTMLTextAreaElement>,
+                            ) => editMetar(event.currentTarget.value)}
+                            spellcheck={false}
                         />
                     </FormField>
-                )}
-                <form onSubmit={(event: SubmitEvent) => event.preventDefault()}>
-                    <div class="developer-fields grid gap-3.5">
-                        <FormField
-                            id={`${fieldId}-metar`}
-                            label={t("manual.metar")}
-                            layout="stacked"
-                            class="manual-field"
-                            labelClassName={FIELD_LABEL}
-                        >
-                            <textarea
-                                class="min-h-[100px] w-full min-w-0 resize-y font-mono"
-                                id={`${fieldId}-metar`}
-                                name="MANUAL_metar"
-                                value={values.MANUAL_metar ?? ""}
-                                onInput={(
-                                    event: JSX.TargetedEvent<HTMLTextAreaElement>,
-                                ) => editMetar(event.currentTarget.value)}
-                                spellcheck={false}
-                            />
-                        </FormField>
-                    </div>
-                    <ManualWindTable
-                        refreshKey={windSession}
-                        tableClassName="developer-upper-winds"
-                        onChange={() => {
-                            clearShareStatus();
-                            setError("");
-                        }}
-                    />
-                    <h3 class="ground-observations-title text-xs m-0 mt-5">
-                        {t("manual.groundTitle")}
-                    </h3>
-                    <GroundObservationTable
-                        observations={observations}
-                        defaults={defaultFields}
-                        onEdit={editObservation}
-                    />
-                    <div class="ground-table-actions mt-3">
-                        <Button type="button" onClick={resetGroundObservations}>
-                            {t("manual.resetGroundObservations")}
-                        </Button>
-                    </div>
-                    <p>{t("manual.groundHelp")}</p>
-                    {error ? (
-                        <p class="developer-error text-danger" role="alert">
-                            {error}
-                        </p>
-                    ) : null}
-                </form>
-                <section
-                    class="developer-query mt-6"
-                    aria-labelledby="developer-query-title"
-                >
-                    <h3 id="developer-query-title">
-                        {t("manual.queryString")}
-                    </h3>
-                    <pre class="mb-0 max-h-80 overflow-auto rounded-sm border border-border bg-surface-soft p-3 font-mono text-xs wrap-anywhere whitespace-pre-wrap">
-                        {formatQueryParams(QUERY_PARAMS.value)}
-                    </pre>
-                </section>
-            </Dialog>
-        </>
+                </div>
+                <ManualWindTable
+                    refreshKey={windSession}
+                    tableClassName="developer-upper-winds"
+                    onChange={() => {
+                        clearShareStatus();
+                        setError("");
+                    }}
+                />
+                <h3 class="ground-observations-title text-xs m-0 mt-5">
+                    {t("manual.groundTitle")}
+                </h3>
+                <GroundObservationTable
+                    observations={observations}
+                    defaults={defaultFields}
+                    onEdit={editObservation}
+                />
+                <div class="ground-table-actions mt-3">
+                    <Button type="button" onClick={resetGroundObservations}>
+                        {t("manual.resetGroundObservations")}
+                    </Button>
+                </div>
+                <p>{t("manual.groundHelp")}</p>
+                {error ? (
+                    <p class="developer-error text-danger" role="alert">
+                        {error}
+                    </p>
+                ) : null}
+            </form>
+            <section
+                class="developer-query mt-6"
+                aria-labelledby="developer-query-title"
+            >
+                <h3 id="developer-query-title">{t("manual.queryString")}</h3>
+                <pre class="mb-0 max-h-80 overflow-auto rounded-sm border border-border bg-surface-soft p-3 font-mono text-xs wrap-anywhere whitespace-pre-wrap">
+                    {formatQueryParams(QUERY_PARAMS.value)}
+                </pre>
+            </section>
+        </Dialog>
     );
 }
